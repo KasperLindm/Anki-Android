@@ -121,10 +121,10 @@ object ImKitNoteUpdater {
                 val audioFilepath = example.optString("sound", "")
                 val picFilepath = example.optString("image", "")
 
-                val audioUrl = medaiHostURL+ "${category}/${title}/media/$audioFilepath"
+                val audioUrl = mediaHostURL+ "${category}/${title}/media/$audioFilepath"
                 val picUrl =
                     if (category == "games") ""
-                    else medaiHostURL + "${category}/${title}/media/$picFilepath"
+                    else mediaHostURL + "${category}/${title}/media/$picFilepath"
 
                 if (note.fields[sentenceFieldIdx] != sentenceWithFurigana) {
                     updateNoteFields(
