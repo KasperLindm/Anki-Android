@@ -121,11 +121,10 @@ object ImKitNoteUpdater {
                 val audioFilepath = example.optString("sound", "")
                 val picFilepath = example.optString("image", "")
 
-
-                val audioUrl = "https://us-southeast-1.linodeobjects.com/immersionkit/media/${category}/${title}/media/$audioFilepath"
+                val audioUrl = medaiHostURL+ "${category}/${title}/media/$audioFilepath"
                 val picUrl =
                     if (category == "games") ""
-                    else "https://us-southeast-1.linodeobjects.com/immersionkit/media/${category}/${title}/media/$picFilepath"
+                    else medaiHostURL + "${category}/${title}/media/$picFilepath"
 
                 if (note.fields[sentenceFieldIdx] != sentenceWithFurigana) {
                     updateNoteFields(

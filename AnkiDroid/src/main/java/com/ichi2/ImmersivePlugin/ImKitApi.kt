@@ -39,6 +39,7 @@ import java.net.URL
 import kotlin.collections.indexOf
 
 val apiUrlV2 = "https://apiv2.immersionkit.com"
+val medaiHostURL = "https://us-southeast-1.linodeobjects.com/immersionkit/media/"
 
 object ImKitApi {
     @SuppressLint("DirectToastMakeTextUsage")
