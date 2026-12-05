@@ -22,10 +22,6 @@ import android.view.KeyEvent.KEYCODE_1
 import android.view.KeyEvent.KEYCODE_2
 import android.view.KeyEvent.KEYCODE_3
 import android.view.KeyEvent.KEYCODE_4
-import android.view.KeyEvent.KEYCODE_BUTTON_A
-import android.view.KeyEvent.KEYCODE_BUTTON_B
-import android.view.KeyEvent.KEYCODE_BUTTON_X
-import android.view.KeyEvent.KEYCODE_BUTTON_Y
 import android.view.KeyEvent.KEYCODE_E
 import android.view.KeyEvent.KEYCODE_F5
 import android.view.KeyEvent.KEYCODE_R
@@ -33,22 +29,18 @@ import android.view.KeyEvent.KEYCODE_SPACE
 import android.view.KeyEvent.KEYCODE_Z
 import androidx.annotation.CheckResult
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import anki.scheduler.CardAnswer.Rating
 import com.ibm.icu.impl.Assert
 import com.ichi2.anki.AnkiDroidApp.Companion.sharedPrefs
 import com.ichi2.anki.cardviewer.Gesture
 import com.ichi2.anki.cardviewer.ViewerCommand
+import com.ichi2.anki.libanki.Card
 import com.ichi2.anki.reviewer.Binding.Companion.keyCode
 import com.ichi2.anki.reviewer.Binding.ModifierKeys
 import com.ichi2.anki.reviewer.BindingMap
 import com.ichi2.anki.reviewer.CardSide
 import com.ichi2.anki.reviewer.ReviewerBinding
 import com.ichi2.anki.utils.ext.addBinding
-import com.ichi2.libanki.Card
-import com.ichi2.libanki.sched.Ease
-import com.ichi2.libanki.sched.Ease.AGAIN
-import com.ichi2.libanki.sched.Ease.EASY
-import com.ichi2.libanki.sched.Ease.GOOD
-import com.ichi2.libanki.sched.Ease.HARD
 import kotlinx.coroutines.Job
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
@@ -73,28 +65,28 @@ class ReviewerKeyboardInputTest : RobolectricTest() {
     fun whenDisplayingAnswerTyping1AnswersFarLeftButton() {
         val underTest = KeyboardInputTestReviewer.displayingAnswer()
         underTest.handleAndroidKeyPress(KEYCODE_1)
-        assertThat(underTest.processedAnswer(), equalTo(AGAIN))
+        assertThat(underTest.processedAnswer(), equalTo(Rating.AGAIN))
     }
 
     @Test
     fun whenDisplayingAnswerTyping2AnswersSecondButton() {
         val underTest = KeyboardInputTestReviewer.displayingAnswer()
         underTest.handleAndroidKeyPress(KEYCODE_2)
-        assertThat(underTest.processedAnswer(), equalTo(HARD))
+        assertThat(underTest.processedAnswer(), equalTo(Rating.HARD))
     }
 
     @Test
     fun whenDisplayingAnswerTyping3AnswersThirdButton() {
         val underTest = KeyboardInputTestReviewer.displayingAnswer()
         underTest.handleAndroidKeyPress(KEYCODE_3)
-        assertThat(underTest.processedAnswer(), equalTo(GOOD))
+        assertThat(underTest.processedAnswer(), equalTo(Rating.GOOD))
     }
 
     @Test
     fun whenDisplayingAnswerTyping4AnswersFarRightButton() {
         val underTest = KeyboardInputTestReviewer.displayingAnswer()
         underTest.handleAndroidKeyPress(KEYCODE_4)
-        assertThat(underTest.processedAnswer(), equalTo(EASY))
+        assertThat(underTest.processedAnswer(), equalTo(Rating.EASY))
     }
 
     /** START: DEFAULT IS "GOOD"  */
@@ -102,28 +94,7 @@ class ReviewerKeyboardInputTest : RobolectricTest() {
     fun spaceAnswersThirdButtonWhenFourButtonsShowing() {
         val underTest = KeyboardInputTestReviewer.displayingAnswer().withButtons(4)
         underTest.handleSpacebar()
-        assertThat(underTest.processedAnswer(), equalTo(GOOD))
-    }
-
-    /** END: DEFAULT IS "GOOD"  */
-    @Test
-    fun gamepadAAnswerFourthButtonOrShowsAnswer() {
-        assertGamepadButtonAnswers(KEYCODE_BUTTON_A, EASY)
-    }
-
-    @Test
-    fun gamepadBAnswersThirdButtonOrShowsAnswer() {
-        assertGamepadButtonAnswers(KEYCODE_BUTTON_B, GOOD)
-    }
-
-    @Test
-    fun gamepadXAnswersSecondButtonOrShowsAnswer() {
-        assertGamepadButtonAnswers(KEYCODE_BUTTON_X, HARD)
-    }
-
-    @Test
-    fun gamepadYAnswersFirstButtonOrShowsAnswer() {
-        assertGamepadButtonAnswers(KEYCODE_BUTTON_Y, AGAIN)
+        assertThat(underTest.processedAnswer(), equalTo(Rating.GOOD))
     }
 
     @Test
@@ -227,22 +198,9 @@ class ReviewerKeyboardInputTest : RobolectricTest() {
         assertThat("After a second keypress the question should be displayed", !underTest.testIsDisplayingAnswer())
     }
 
-    private fun assertGamepadButtonAnswers(
-        keycodeButton: Int,
-        ease: Ease,
-    ) {
-        val underTest = KeyboardInputTestReviewer.displayingQuestion()
-        assertThat("Assume: Initially should not display answer", !underTest.didDisplayAnswer())
-        underTest.handleGamepadPress(keycodeButton)
-        assertThat("Initial button should display answer", underTest.didDisplayAnswer())
-        underTest.displayAnswerForTest()
-        underTest.handleGamepadPress(keycodeButton)
-        assertThat(underTest.processedAnswer(), equalTo(ease))
-    }
-
     internal class KeyboardInputTestReviewer : Reviewer() {
         private var focusTextField = false
-        private var answered: Ease? = null
+        private var answered: Rating? = null
         private var answerButtonCount = 4
         var editCardCalled = false
             private set
@@ -276,7 +234,7 @@ class ReviewerKeyboardInputTest : RobolectricTest() {
             displayAnswer = false
         }
 
-        override fun flipOrAnswerCard(cardOrdinal: Ease) {
+        override fun flipOrAnswerCard(cardOrdinal: Rating) {
             if (displayAnswer) {
                 answerCard(cardOrdinal)
                 displayCardQuestion()
@@ -372,12 +330,12 @@ class ReviewerKeyboardInputTest : RobolectricTest() {
             return this
         }
 
-        override fun answerCard(ease: Ease) {
-            super.answerCard(ease)
-            answered = ease
+        override fun answerCard(rating: Rating) {
+            super.answerCard(rating)
+            answered = rating
         }
 
-        fun processedAnswer(): Ease {
+        fun processedAnswer(): Rating {
             if (answered == null) {
                 Assert.fail("No card was answered")
             }
@@ -444,8 +402,8 @@ class ReviewerKeyboardInputTest : RobolectricTest() {
 
         fun hasBeenAnswered(): Boolean = answered != null
 
-        override fun performClickWithVisualFeedback(ease: Ease) {
-            answerCard(ease)
+        override fun performClickWithVisualFeedback(rating: Rating) {
+            answerCard(rating)
         }
 
         companion object {

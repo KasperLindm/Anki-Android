@@ -17,16 +17,13 @@
 package com.ichi2.widget
 
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
-import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.ichi2.anki.CollectionManager.withCol
-import com.ichi2.anki.R
-import com.ichi2.anki.dialogs.DeckSelectionDialog.SelectableDeck
-import com.ichi2.anki.utils.ext.findViewById
-import com.ichi2.libanki.DeckId
+import com.ichi2.anki.common.utils.ext.indexOfOrNull
+import com.ichi2.anki.databinding.ItemWidgetDeckConfigBinding
+import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.model.SelectableDeck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,20 +36,17 @@ import kotlinx.coroutines.withContext
  * @property onDeleteDeck a function to call when a deck is removed
  */
 class WidgetConfigScreenAdapter(
-    private val onDeleteDeck: (SelectableDeck, Int) -> Unit,
+    private val onDeleteDeck: (SelectableDeck.Deck, Int) -> Unit,
 ) : RecyclerView.Adapter<WidgetConfigScreenAdapter.DeckViewHolder>() {
-    private val decks: MutableList<SelectableDeck> = mutableListOf()
+    private val decks: MutableList<SelectableDeck.Deck> = mutableListOf()
     private val coroutineScope = CoroutineScope(Dispatchers.Main)
 
     // Property to get the list of deck IDs
     val deckIds: List<Long> get() = decks.map { it.deckId }
 
     class DeckViewHolder(
-        itemView: View,
-    ) : RecyclerView.ViewHolder(itemView) {
-        val deckNameTextView: TextView = findViewById(R.id.deck_name)
-        val removeButton: ImageButton = findViewById(R.id.action_button_remove_deck)
-    }
+        val binding: ItemWidgetDeckConfigBinding,
+    ) : RecyclerView.ViewHolder(binding.root)
 
     /** Creates and inflates the view for each item in the RecyclerView
      * @param parent the parent ViewGroup
@@ -62,11 +56,8 @@ class WidgetConfigScreenAdapter(
         parent: ViewGroup,
         viewType: Int,
     ): DeckViewHolder {
-        val view =
-            LayoutInflater
-                .from(parent.context)
-                .inflate(R.layout.widget_item_deck_config, parent, false)
-        return DeckViewHolder(view)
+        val layoutInflater = LayoutInflater.from(parent.context)
+        return DeckViewHolder(ItemWidgetDeckConfigBinding.inflate(layoutInflater, parent, false))
     }
 
     override fun onBindViewHolder(
@@ -78,30 +69,27 @@ class WidgetConfigScreenAdapter(
         coroutineScope.launch {
             val deckName =
                 withContext(Dispatchers.IO) {
-                    withCol { decks.get(deck.deckId)!!.name }
+                    withCol { decks.getLegacy(deck.deckId)!!.name }
                 }
-            holder.deckNameTextView.text = deckName
+            holder.binding.deckNameTextView.text = deckName
         }
 
-        holder.removeButton.setOnClickListener {
+        holder.binding.removeDeckButton.setOnClickListener {
             onDeleteDeck(deck, position)
         }
     }
 
     override fun getItemCount(): Int = decks.size
 
-    fun addDeck(deck: SelectableDeck) {
+    fun addDeck(deck: SelectableDeck.Deck) {
         decks.add(deck)
         notifyItemInserted(decks.size - 1)
     }
 
     fun removeDeck(deckId: DeckId) {
-        // Find the position of the deck with the given ID
-        val position = decks.indexOfFirst { it.deckId == deckId }
-        if (position != -1) {
-            decks.removeAt(position)
-            notifyItemRemoved(position)
-        }
+        val position = decks.indexOfOrNull { it.deckId == deckId } ?: return
+        decks.removeAt(position)
+        notifyItemRemoved(position)
     }
 
     fun moveDeck(

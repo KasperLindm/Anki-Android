@@ -16,7 +16,10 @@
 
 package com.ichi2.anki.utils.ext
 
+import android.os.Bundle
+import android.view.View
 import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import com.ichi2.anki.AnkiActivity
@@ -54,8 +57,27 @@ fun FragmentActivity.dismissAllDialogFragments() {
 }
 
 /**
- * @return The last fragment added by [showDialogFragment], only  if it is the provided type.
- * `null` if the type does not match, or if a dialog has not been shown
+ * Executes [block] after all fragments have executed `onViewCreated`
  */
-inline fun <reified T : DialogFragment> FragmentActivity.getCurrentDialogFragment(): T? =
-    supportFragmentManager.findFragmentByTag(DIALOG_FRAGMENT_TAG) as? T?
+fun FragmentActivity.onAllFragmentsLoaded(block: () -> Unit) {
+    supportFragmentManager.registerFragmentLifecycleCallbacks(
+        object : FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentViewCreated(
+                fm: FragmentManager,
+                f: Fragment,
+                v: View,
+                savedInstanceState: Bundle?,
+            ) {
+                super.onFragmentViewCreated(fm, f, v, savedInstanceState)
+                if (supportFragmentManager.fragments.all { it.view != null }) {
+                    try {
+                        block()
+                    } finally {
+                        supportFragmentManager.unregisterFragmentLifecycleCallbacks(this)
+                    }
+                }
+            }
+        },
+        true,
+    )
+}

@@ -163,7 +163,7 @@ export async function updateI18nFiles() {
         // but this comment hopefully clarifies for the reader that BCP47 / ISO-639-2 3-letter language tags do work in practice.
         //
         // The codes are not case-sensitive; the r prefix is used to distinguish the region portion. You cannot specify a region alone.
-        let androidLanguages = [];
+        let androidLanguages: string[];
         const languageCode = language.split("-", 1)[0];
         if (LOCALIZED_REGIONS.includes(languageCode)) {
             androidLanguages = [language.replace("-", "-r")]; // zh-CN becomes zh-rCN
@@ -173,10 +173,6 @@ export async function updateI18nFiles() {
 
         // Also update mappings for CrowdinLanguageTag in Crowdin.kt.
         switch (language) {
-            case "yu":
-                androidLanguages = ["yue"];
-                break;
-
             case "he":
                 // some Android phones use values-heb, some use values-iw - issue 9451
                 // the only way for Hebrew to work on all devices is to copy into both possible locations

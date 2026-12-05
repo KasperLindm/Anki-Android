@@ -1,23 +1,10 @@
-/* **************************************************************************************
- * Copyright (c) 2009 Andrew Dubya <andrewdubya@gmail.com>                              *
- * Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>                           *
- * Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>                                   *
- * Copyright (c) 2009 Daniel Svard <daniel.svard@gmail.com>                             *
- * Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>                         *
- * Copyright (c) 2014 Timothy Rae <perceptualchaos2@gmail.com>
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: Copyright (c) 2009 Andrew Dubya <andrewdubya@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svard <daniel.svard@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2014 Timothy Rae <perceptualchaos2@gmail.com>
 
 // usage of 'this' in constructors when class is non-final - weak warning
 // should be OK as this is only non-final for tests
@@ -25,36 +12,30 @@
 
 package com.ichi2.anki
 
-import android.annotation.SuppressLint
-import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.database.SQLException
+import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
-import android.os.Message
 import android.text.util.Linkify
-import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
-import android.view.ViewPropertyAnimator
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.RelativeLayout
+import android.view.ViewGroup.MarginLayoutParams
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.ActivityResultCallback
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.annotation.StringRes
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SearchView
@@ -66,31 +47,33 @@ import androidx.core.content.edit
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import androidx.core.os.bundleOf
 import androidx.core.util.component1
 import androidx.core.util.component2
 import androidx.core.view.MenuItemCompat
 import androidx.core.view.OnReceiveContentListener
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat.Type.displayCutout
+import androidx.core.view.WindowInsetsCompat.Type.navigationBars
+import androidx.core.view.WindowInsetsCompat.Type.systemBars
 import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.draganddrop.DropHelper
+import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commit
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import anki.collection.OpChanges
 import anki.sync.SyncStatusResponse
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.snackbar.BaseTransientBottomBar
 import com.google.android.material.snackbar.Snackbar
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
-import com.ichi2.anki.CollectionManager.withOpenColOrNull
 import com.ichi2.anki.DeckPickerFloatingActionMenu.FloatingActionBarToggleListener
 import com.ichi2.anki.InitialActivity.StartupFailure
 import com.ichi2.anki.InitialActivity.StartupFailure.DBError
@@ -99,25 +82,41 @@ import com.ichi2.anki.InitialActivity.StartupFailure.DirectoryNotAccessible
 import com.ichi2.anki.InitialActivity.StartupFailure.DiskFull
 import com.ichi2.anki.InitialActivity.StartupFailure.FutureAnkidroidVersion
 import com.ichi2.anki.InitialActivity.StartupFailure.SDCardNotMounted
-import com.ichi2.anki.InitialActivity.StartupFailure.WebviewFailed
-import com.ichi2.anki.IntentHandler.Companion.intentToReviewDeckFromShorcuts
-import com.ichi2.anki.StudyOptionsFragment.StudyOptionsListener
+import com.ichi2.anki.IntentHandler.Companion.intentToReviewDeckFromShortcuts
+import com.ichi2.anki.account.AccountActivity
 import com.ichi2.anki.analytics.UsageAnalytics
 import com.ichi2.anki.android.back.exitViaDoubleTapBackCallback
 import com.ichi2.anki.android.input.ShortcutGroup
 import com.ichi2.anki.android.input.shortcut
+import com.ichi2.anki.android.view.locationInWindow
+import com.ichi2.anki.common.android.AdaptionUtil
+import com.ichi2.anki.common.android.animationDisabled
+import com.ichi2.anki.common.android.appContext
 import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.common.crashreporting.CrashReportService
+import com.ichi2.anki.common.destinations.navigate
+import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.common.time.TimeManager
+import com.ichi2.anki.common.utils.android.isRobolectric
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.common.utils.annotation.KotlinCleanup
-import com.ichi2.anki.deckpicker.BITMAP_BYTES_PER_PIXEL
+import com.ichi2.anki.compat.CompatHelper.Companion.getSerializableCompat
+import com.ichi2.anki.contextmenu.DeckPickerMenuContentProvider
+import com.ichi2.anki.databinding.ActivityHomescreenBinding
+import com.ichi2.anki.databinding.IncludeDeckPickerBinding
+import com.ichi2.anki.databinding.IncludeFloatingAddButtonBinding
 import com.ichi2.anki.deckpicker.BackgroundImage
 import com.ichi2.anki.deckpicker.DeckDeletionResult
 import com.ichi2.anki.deckpicker.DeckPickerViewModel
+import com.ichi2.anki.deckpicker.DeckPickerViewModel.AnkiDroidEnvironment
+import com.ichi2.anki.deckpicker.DeckPickerViewModel.FlattenedDeckList
+import com.ichi2.anki.deckpicker.DeckPickerViewModel.StartupResponse
 import com.ichi2.anki.deckpicker.EmptyCardsResult
-import com.ichi2.anki.deckpicker.filterAndFlattenDisplay
+import com.ichi2.anki.deckpicker.OptionsMenuState
+import com.ichi2.anki.deckpicker.ShortcutData
+import com.ichi2.anki.deckpicker.SyncIconState
 import com.ichi2.anki.dialogs.AsyncDialogFragment
 import com.ichi2.anki.dialogs.BackupPromptDialog
-import com.ichi2.anki.dialogs.ConfirmationDialog
 import com.ichi2.anki.dialogs.CreateDeckDialog
 import com.ichi2.anki.dialogs.DatabaseErrorDialog.CustomExceptionData
 import com.ichi2.anki.dialogs.DatabaseErrorDialog.DatabaseErrorDialogType
@@ -130,6 +129,7 @@ import com.ichi2.anki.dialogs.DeckPickerNoSpaceLeftDialog
 import com.ichi2.anki.dialogs.DialogHandlerMessage
 import com.ichi2.anki.dialogs.EditDeckDescriptionDialog
 import com.ichi2.anki.dialogs.EmptyCardsDialogFragment
+import com.ichi2.anki.dialogs.FatalErrorDialog
 import com.ichi2.anki.dialogs.ImportDialog.ImportDialogListener
 import com.ichi2.anki.dialogs.ImportFileSelectionFragment.ApkgImportResultLauncherProvider
 import com.ichi2.anki.dialogs.ImportFileSelectionFragment.CsvImportResultLauncherProvider
@@ -140,51 +140,56 @@ import com.ichi2.anki.dialogs.SyncErrorDialog.SyncErrorDialogListener
 import com.ichi2.anki.dialogs.customstudy.CustomStudyDialog
 import com.ichi2.anki.dialogs.customstudy.CustomStudyDialog.CustomStudyAction
 import com.ichi2.anki.dialogs.customstudy.CustomStudyDialog.CustomStudyAction.Companion.REQUEST_KEY
+import com.ichi2.anki.dialogs.setDeckPickerContextMenuResultListener
 import com.ichi2.anki.export.ExportDialogFragment
+import com.ichi2.anki.filtered.FilteredDeckOptionsFragment
 import com.ichi2.anki.introduction.CollectionPermissionScreenLauncher
 import com.ichi2.anki.introduction.hasCollectionStoragePermissions
+import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.libanki.sched.DeckNode
 import com.ichi2.anki.mediacheck.MediaCheckFragment
+import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.anki.pages.AnkiPackageImporterFragment
 import com.ichi2.anki.pages.CongratsPage
 import com.ichi2.anki.pages.CongratsPage.Companion.onDeckCompleted
 import com.ichi2.anki.preferences.AdvancedSettingsFragment
 import com.ichi2.anki.preferences.PreferencesActivity
-import com.ichi2.anki.preferences.sharedPrefs
 import com.ichi2.anki.receiver.SdCardReceiver
+import com.ichi2.anki.reviewreminders.ReviewRemindersDatabase
 import com.ichi2.anki.servicelayer.ScopedStorageService
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
 import com.ichi2.anki.snackbar.SnackbarBuilder
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.sync.MeteredSyncPolicy
+import com.ichi2.anki.sync.launchCatchingRequiringOneWaySyncDiscardUndo
+import com.ichi2.anki.ui.BottomFadeFrameLayout
 import com.ichi2.anki.ui.ResizablePaneManager
+import com.ichi2.anki.ui.animations.fadeIn
+import com.ichi2.anki.ui.animations.fadeOut
+import com.ichi2.anki.ui.internationalization.sentenceCase
+import com.ichi2.anki.ui.windows.permissions.PermissionsActivity
 import com.ichi2.anki.utils.Destination
+import com.ichi2.anki.utils.ShortcutUtils
 import com.ichi2.anki.utils.ext.dismissAllDialogFragments
+import com.ichi2.anki.utils.ext.doOnScrolled
+import com.ichi2.anki.utils.ext.launchCollectionInLifecycleScope
+import com.ichi2.anki.utils.ext.positionIsVisible
 import com.ichi2.anki.utils.ext.setFragmentResultListener
+import com.ichi2.anki.utils.ext.setImageDrawableSafe
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.widgets.DeckAdapter
 import com.ichi2.anki.worker.SyncMediaWorker
 import com.ichi2.anki.worker.SyncWorker
 import com.ichi2.anki.worker.UniqueWorkNames
-import com.ichi2.compat.CompatHelper.Companion.getSerializableCompat
-import com.ichi2.compat.CompatHelper.Companion.sdkVersion
-import com.ichi2.libanki.ChangeManager
-import com.ichi2.libanki.DeckId
-import com.ichi2.libanki.Decks
-import com.ichi2.libanki.exception.ConfirmModSchemaException
-import com.ichi2.libanki.sched.DeckNode
 import com.ichi2.ui.AccessibleSearchView
 import com.ichi2.ui.BadgeDrawableBuilder
-import com.ichi2.utils.AdaptionUtil
 import com.ichi2.utils.ClipboardUtil.IMPORT_MIME_TYPES
+import com.ichi2.utils.ImportResult
 import com.ichi2.utils.ImportUtils
-import com.ichi2.utils.ImportUtils.ImportResult
 import com.ichi2.utils.NetworkUtils
-import com.ichi2.utils.NetworkUtils.isActiveNetworkMetered
-import com.ichi2.utils.SyncStatus
+import com.ichi2.utils.Permissions
 import com.ichi2.utils.VersionUtils
-import com.ichi2.utils.cancelable
-import com.ichi2.utils.checkBoxPrompt
-import com.ichi2.utils.checkWebviewVersion
 import com.ichi2.utils.configureView
 import com.ichi2.utils.customView
 import com.ichi2.utils.dp
@@ -192,30 +197,31 @@ import com.ichi2.utils.message
 import com.ichi2.utils.negativeButton
 import com.ichi2.utils.positiveButton
 import com.ichi2.utils.show
+import com.ichi2.utils.showDialogIfWebViewOutdated
 import com.ichi2.utils.title
-import com.ichi2.widget.WidgetStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import net.ankiweb.rsdroid.RustCleanup
 import net.ankiweb.rsdroid.Translations
-import org.json.JSONException
 import timber.log.Timber
 import java.io.File
-import kotlin.runCatching as runCatchingKotlin
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import com.ichi2.anki.common.android.R as CommonR
 
 /**
  * The current entry point for AnkiDroid. Displays decks, allowing users to study. Many other functions.
  *
- * On a tablet, this is a fragmented view, with [StudyOptionsFragment] to the right: [loadStudyOptionsFragment]
+ * On a tablet, this is a fragmented view, with [StudyOptionsFragment] to the right: [tryShowStudyOptionsPanel]
  *
- * Often used as navigation to: [Reviewer], [NoteEditor] (adding notes), [StudyOptionsFragment] [SharedDecksDownloadFragment]
+ * Often used as navigation to: [Reviewer], [NoteEditorFragment] (adding notes), [StudyOptionsFragment] [SharedDecksDownloadFragment]
  *
  * Responsibilities:
  * * Setup/upgrades of the application: [handleStartup]
- * * Error handling [handleDbError] [handleDbLocked]
+ * * Error handling [handleDbLocked]
  * * Displaying a tree of decks, some of which may be collapsible: [deckListAdapter]
  *   * Allows users to study the decks
  *   * Displays deck progress
@@ -223,7 +229,7 @@ import kotlin.runCatching as runCatchingKotlin
  *   * Filtering decks (if more than 10) [toolbarSearchView]
  * * Controlling syncs
  *   * A user may [pull down][pullToSyncWrapper] on the 'tree view' to sync
- *   * A [button][updateSyncIconFromState] which relies on [SyncStatus] to display whether a sync is needed
+ *   * A [button][updateSyncIconFromState] which relies on [SyncIconState] to display whether a sync is needed
  *   * Blocks the UI and displays sync progress when syncing
  * * Displaying 'General' AnkiDroid options: backups, import, 'check media' etc...
  *   * General handler for error/global dialogs (search for 'as DeckPicker')
@@ -232,17 +238,15 @@ import kotlin.runCatching as runCatchingKotlin
  * * A custom image as a background can be added: [applyDeckPickerBackground]
  */
 @KotlinCleanup("lots to do")
-@NeedsTest("On a new startup, the App Intro is displayed")
 @NeedsTest("If the collection has been created, the app intro is not displayed")
 @NeedsTest("If the user selects 'Sync Profile' in the app intro, a sync starts immediately")
+@NeedsTest("Regression test of #19555 or remove 'android:configChanges' for the screen")
 open class DeckPicker :
     NavigationDrawerActivity(),
-    StudyOptionsListener,
     SyncErrorDialogListener,
     ImportDialogListener,
     OnRequestPermissionsResultCallback,
     ChangeManager.Subscriber,
-    SyncCompletionListener,
     ImportColpkgListener,
     BaseSnackbarBuilderProvider,
     ApkgImportResultLauncherProvider,
@@ -250,29 +254,31 @@ open class DeckPicker :
     CollectionPermissionScreenLauncher {
     val viewModel: DeckPickerViewModel by viewModels()
 
+    private lateinit var binding: ActivityHomescreenBinding
+
+    @VisibleForTesting
+    internal val deckPickerBinding: IncludeDeckPickerBinding
+        get() = binding.deckPickerPane
+
+    @VisibleForTesting
+    val floatingActionButtonBinding: IncludeFloatingAddButtonBinding
+        get() = deckPickerBinding.floatingActionButton
+
+    override var fragmented: Boolean
+        get() =
+            resources.configuration.screenLayout and Configuration.SCREENLAYOUT_SIZE_MASK ==
+                Configuration.SCREENLAYOUT_SIZE_XLARGE
+        set(_) = throw UnsupportedOperationException()
+
     // Short animation duration from system
     private var shortAnimDuration = 0
-    private lateinit var deckPickerContent: RelativeLayout
 
-    // TODO: Encapsulate ProgressDialog within a class to limit the use of deprecated functionality
-    @Suppress("Deprecation")
-    private var progressDialog: android.app.ProgressDialog? = null
-
-    private var studyoptionsFrame: View? = null // not lateInit - can be null
-
-    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    lateinit var recyclerView: RecyclerView
-    private lateinit var recyclerViewLayoutManager: LinearLayoutManager
+    private lateinit var decksLayoutManager: LinearLayoutManager
     private lateinit var deckListAdapter: DeckAdapter
-    private lateinit var noDecksPlaceholder: LinearLayout
     private lateinit var pullToSyncWrapper: SwipeRefreshLayout
 
-    private lateinit var reviewSummaryTextView: TextView
-
-    private lateinit var floatingActionMenu: DeckPickerFloatingActionMenu
-
-    // flag asking user to do a full sync which is used in upgrade path
-    private var recommendOneWaySync = false
+    @VisibleForTesting
+    lateinit var floatingActionMenu: DeckPickerFloatingActionMenu
 
     var activeSnackBar: Snackbar? = null
     private val activeSnackbarCallback =
@@ -289,7 +295,7 @@ open class DeckPicker :
             }
         }
     override val baseSnackbarBuilder: SnackbarBuilder = {
-        anchorView = findViewById<FloatingActionButton>(R.id.fab_main)
+        anchorView = floatingActionButtonBinding.fabMain.takeIf { it.isVisible }
         addCallback(activeSnackbarCallback)
     }
 
@@ -299,15 +305,9 @@ open class DeckPicker :
     var activityPaused = false
         private set
 
-    // Flag to keep track of startup error
-    private var startupError = false
-
-    /** See [OptionsMenuState]. */
     @VisibleForTesting
-    var optionsMenuState: OptionsMenuState? = null
-
-    @VisibleForTesting
-    var dueTree: DeckNode? = null
+    val dueTree: DeckNode?
+        get() = viewModel.dueTree
 
     @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
     var searchDecksIcon: MenuItem? = null
@@ -414,9 +414,6 @@ open class DeckPicker :
             if (result.resultCode == RESULT_MEDIA_EJECTED) {
                 onSdCardNotMounted()
                 return
-            } else if (result.resultCode == RESULT_DB_ERROR) {
-                handleDbError()
-                return
             }
             callback(result)
         }
@@ -425,7 +422,6 @@ open class DeckPicker :
     // stored for testing purposes
     @VisibleForTesting
     var createMenuJob: Job? = null
-    private var loadDeckCounts: Job? = null
 
     init {
         ChangeManager.subscribe(this)
@@ -450,39 +446,20 @@ open class DeckPicker :
         }
     }
 
-    private fun showDeckPickerContextMenu(deckId: DeckId) {
-        launchCatchingTask {
-            val (deckName, isDynamic, hasBuriedInDeck) =
-                withCol {
-                    decks.select(deckId)
-                    Triple(
-                        decks.name(deckId),
-                        decks.isFiltered(deckId),
-                        sched.haveBuried(),
-                    )
-                }
-            updateDeckList() // focus has changed
-            showDialogFragment(
-                DeckPickerContextMenu.newInstance(
-                    id = deckId,
-                    name = deckName,
-                    isDynamic = isDynamic,
-                    hasBuriedInDeck = hasBuriedInDeck,
-                ),
-            )
-        }
+    private suspend fun showDeckPickerContextMenu(deckId: DeckId) {
+        val menu = DeckPickerContextMenu.newInstance(deckId)
+        CardBrowser.clearLastDeckId()
+        showDialogFragment(menu)
     }
 
-    private val notificationPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-            Timber.i("notification permission: %b", it)
-        }
-
-    /**
-     * Tracks the scheduler version for which the upgrade dialog was last shown,
-     * to avoid repeatedly prompting the user for the same collection version.
-     */
-    private var schedulerUpgradeDialogShownForVersion: Long? = null
+    private suspend fun showDeckPickerRightClickContextMenu(request: DeckPickerViewModel.RightClickMenuRequest) {
+        DeckPickerMenuContentProvider.show(
+            deckPicker = this@DeckPicker,
+            deckId = request.deckId,
+            x = request.x,
+            y = request.y,
+        )
+    }
 
     // ----------------------------------------------------------------------------
     // ANDROID ACTIVITY METHODS
@@ -495,154 +472,113 @@ open class DeckPicker :
             return
         }
 
+        // match the status bar theme of the rest of the app
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = BottomFadeFrameLayout.navigationBarStyle(),
+        )
         // Then set theme and content view
         super.onCreate(savedInstanceState)
 
+        binding = ActivityHomescreenBinding.inflate(layoutInflater)
+
         // handle the first load: display the app introduction
-        if (!hasShownAppIntro()) {
+        // This screen is currently better equipped to handle errors than IntroductionActivity
+        if (!hasShownAppIntro() && AnkiDroidApp.fatalError == null) {
             Timber.i("Displaying app intro")
             val appIntro = Intent(this, IntroductionActivity::class.java)
             appIntro.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK)
             startActivity(appIntro)
             finish() // calls onDestroy() immediately
             return
-        } else {
-            Timber.d("Not displaying app intro")
         }
+        Timber.d("Not displaying app intro")
         if (intent.hasExtra(INTENT_SYNC_FROM_LOGIN)) {
             Timber.d("launched from introduction activity login: syncing")
             syncOnResume = true
         }
 
-        setContentView(R.layout.homescreen)
+        setViewBinding(binding)
         enableToolbar()
+        // TODO This method is run on every activity recreation, which can happen often.
+        //  It seems that the original idea was for this to only run once, on app start.
+        //  This method triggers backups, sync, and may re-show dialogs
+        //  that may have been dismissed. Make this run only once?
         handleStartup()
-        val mainView = findViewById<View>(android.R.id.content)
 
-        // check, if tablet layout
-        studyoptionsFrame = findViewById(R.id.studyoptions_fragment)
-        // set protected variable from NavigationDrawerActivity
-        fragmented = studyoptionsFrame != null && studyoptionsFrame!!.isVisible
-
-        // Open StudyOptionsFragment if in fragmented mode
-        if (fragmented && !startupError) {
-            loadStudyOptionsFragment(false)
-
-            val resizingDivider = findViewById<View>(R.id.homescreen_resizing_divider)
-            val parentLayout = findViewById<LinearLayout>(R.id.deckpicker_xl_view)
-
-            // Get references to the panes
-            val deckPickerPane = findViewById<View>(R.id.deck_picker_pane)
-            val studyOptionsPane = findViewById<View>(R.id.studyoptions_fragment)
-
-            if (deckPickerPane == null || studyOptionsPane == null) {
-                Timber.w("DeckPicker or StudyOptions pane not found. Resizing divider will not function.")
-            } else {
-                // Initialize the ResizablePaneManager
-                ResizablePaneManager(
-                    parentLayout = parentLayout,
-                    divider = resizingDivider,
-                    leftPane = deckPickerPane,
-                    rightPane = studyOptionsPane,
-                    sharedPrefs = Prefs.getUiConfig(this),
-                    leftPaneWeightKey = PREF_DECK_PICKER_PANE_WEIGHT,
-                    rightPaneWeightKey = PREF_STUDY_OPTIONS_PANE_WEIGHT,
-                )
-            }
-        }
         registerReceiver()
 
         // create inherited navigation drawer layout here so that it can be used by parent class
-        initNavigationDrawer(mainView)
+        initNavigationDrawer()
+        setupEdgeToEdge()
         title = resources.getString(R.string.app_name)
 
-        deckPickerContent = findViewById(R.id.deck_picker_content)
-        recyclerView = findViewById(R.id.decks)
-        noDecksPlaceholder = findViewById(R.id.no_decks_placeholder)
-
-        deckPickerContent.visibility = View.GONE
-        noDecksPlaceholder.visibility = View.GONE
+        deckPickerBinding.deckPickerContent.visibility = View.GONE
+        deckPickerBinding.noDecksPlaceholder.visibility = View.GONE
 
         // specify a LinearLayoutManager for the RecyclerView
-        recyclerViewLayoutManager = LinearLayoutManager(this)
-        recyclerView.layoutManager = recyclerViewLayoutManager
-
-        // Add background to Deckpicker activity
-        val view = if (fragmented) findViewById(R.id.deckpicker_xl_view) else findViewById<View>(R.id.root_layout)
-
-        var hasDeckPickerBackground = false
-        try {
-            hasDeckPickerBackground = applyDeckPickerBackground()
-        } catch (e: OutOfMemoryError) {
-            // 6608 - OOM should be catchable here.
-            Timber.w(e, "Failed to apply background - OOM")
-            showThemedToast(this, getString(R.string.background_image_too_large), false)
-        } catch (e: Exception) {
-            Timber.w(e, "Failed to apply background")
-            showThemedToast(this, getString(R.string.failed_to_apply_background_image, e.localizedMessage), false)
-        }
+        decksLayoutManager = LinearLayoutManager(this)
+        deckPickerBinding.decks.layoutManager = decksLayoutManager
 
         deckListAdapter =
             DeckAdapter(
                 this,
-                activityHasBackground = hasDeckPickerBackground,
                 onDeckSelected = { onDeckClick(it, DeckSelectionType.DEFAULT) },
                 onDeckCountsSelected = { onDeckClick(it, DeckSelectionType.SHOW_STUDY_OPTIONS) },
-                onDeckChildrenToggled = { launchCatchingTask { toggleDeckExpand(it) } },
-                onDeckContextRequested = ::showDeckPickerContextMenu,
+                onDeckChildrenToggled = { deckId ->
+                    viewModel.toggleDeckExpand(deckId)
+                    dismissAllDialogFragments()
+                },
+                onDeckContextRequested = { deckId -> viewModel.requestContextMenu(deckId) },
+                onDeckRightClick = { deckId, x, y ->
+                    viewModel.requestRightClickContextMenu(deckId, x, y)
+                    Timber.d("Right Click on deck recorded!! %d, %f %f", deckId, x, y)
+                },
             )
-        recyclerView.adapter = deckListAdapter
+        deckPickerBinding.decks.adapter = deckListAdapter
 
-        pullToSyncWrapper =
-            findViewById<SwipeRefreshLayout>(R.id.pull_to_sync_wrapper).apply {
-                setDistanceToTriggerSync(SWIPE_TO_SYNC_TRIGGER_DISTANCE)
-                setOnRefreshListener {
-                    Timber.i("Pull to Sync: Syncing")
-                    pullToSyncWrapper.isRefreshing = false
-                    sync()
-                }
-                viewTreeObserver.addOnScrollChangedListener {
-                    pullToSyncWrapper.isEnabled = recyclerViewLayoutManager.findFirstCompletelyVisibleItemPosition() == 0
-                }
-            }
+        lifecycleScope.launch { applyDeckPickerBackground() }
+
+        setupPullToSync()
         // Setup the FloatingActionButtons
         floatingActionMenu =
-            DeckPickerFloatingActionMenu(this, view, this).apply {
+            DeckPickerFloatingActionMenu(this, binding, this).apply {
                 toggleListener =
                     FloatingActionBarToggleListener { isOpening ->
                         closeFloatingActionBarBackPressCallback.isEnabled = isOpening
                     }
             }
 
-        reviewSummaryTextView = findViewById(R.id.today_stats_text_view)
-
         shortAnimDuration = resources.getInteger(android.R.integer.config_shortAnimTime)
 
-        checkWebviewVersion(this)
+        with(this) { showDialogIfWebViewOutdated() }
+
+        // If a review reminder deserialization error has recently occurred
+        // (ex. on app boot, when the app opened, etc.), inform the user via a dialog
+        ReviewRemindersDatabase.checkDeserializationErrors(this)
 
         setFragmentResultListener(REQUEST_KEY) { _, bundle ->
             when (CustomStudyAction.fromBundle(bundle)) {
                 CustomStudyAction.CUSTOM_STUDY_SESSION -> {
                     Timber.d("Custom study created")
                     updateDeckList()
-                    openStudyOptions(false)
+                    openStudyOptions()
                 }
                 CustomStudyAction.EXTEND_STUDY_LIMITS -> {
                     Timber.d("Study limits updated")
-                    if (fragmented) {
-                        fragment!!.refreshInterface()
-                    }
+                    fragment?.refreshInterface()
                     updateDeckList()
                 }
             }
         }
 
-        setFragmentResultListener(DeckPickerContextMenu.REQUEST_KEY_CONTEXT_MENU) { _, bundle ->
-            handleContextMenuSelection(
-                bundle.getSerializableCompat<DeckPickerContextMenuOption>(DeckPickerContextMenu.CONTEXT_MENU_DECK_OPTION)
-                    ?: error("Unable to retrieve selected context menu option"),
-                bundle.getLong(DeckPickerContextMenu.CONTEXT_MENU_DECK_ID, -1),
-            )
+        setDeckPickerContextMenuResultListener { result ->
+            handleContextMenuSelection(result.option, result.deckId)
+        }
+
+        setFragmentResultListener(StudyOptionsFragment.REQUEST_STUDY_OPTIONS_STUDY) { _, _ ->
+            Timber.d("Opening study screen from DeckPicker's study options panel")
+            openReviewer()
         }
 
         pullToSyncWrapper.configureView(
@@ -650,7 +586,7 @@ open class DeckPicker :
             IMPORT_MIME_TYPES,
             DropHelper.Options
                 .Builder()
-                .setHighlightColor(R.color.material_lime_green_A700)
+                .setHighlightColor(CommonR.color.material_lime_green_A700)
                 .setHighlightCornerRadiusPx(0)
                 .build(),
             onReceiveContentListener,
@@ -666,9 +602,82 @@ open class DeckPicker :
         super.setupBackPressedCallbacks()
     }
 
+    override fun fitsSystemWindows(): Boolean = false
+
+    /** Applied edge-to-edge insets for the screen */
+    private fun setupEdgeToEdge() {
+        fun setRecyclerViewBottomPaddingAbove(target: View) {
+            val recyclerView = deckPickerBinding.decks
+            if (recyclerView.height == 0 || target.height == 0) return
+            val bottom = recyclerView.locationInWindow().y + recyclerView.height
+            val topOfTarget = (target.layoutParams as? MarginLayoutParams)?.topMargin ?: 0
+            recyclerView.updatePadding(
+                bottom = (bottom - target.locationInWindow().y - topOfTarget).coerceAtLeast(0),
+            )
+        }
+
+        deckPickerBinding.decksFadeWrapper.setup(window)
+        deckPickerBinding.decksFadeWrapper.anchorView = deckPickerBinding.reviewSummaryTextView
+        ViewCompat.setOnApplyWindowInsetsListener(binding.toolbarContainer) { toolbar, insets ->
+            val bars = insets.getInsets(systemBars() or displayCutout())
+            toolbar.updatePadding(left = bars.left, top = bars.top, right = bars.right)
+            insets
+        }
+        // Bottom padding is used. wrap_content meant margin wasn't viable
+        ViewCompat.setOnApplyWindowInsetsListener(deckPickerBinding.root) { deckPickerInclude, insets ->
+            val bars = insets.getInsets(systemBars() or displayCutout())
+            // BottomFadeFrameLayout handles contrast for bottom nav; let the system draw
+            // its own scrim when the nav bar is on the side (no manual fade applies there)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val nav = insets.getInsets(navigationBars())
+                window.isNavigationBarContrastEnforced = nav.left > 0 || nav.right > 0
+            }
+            deckPickerInclude.updatePadding(
+                left = bars.left,
+                right = if (fragmented) 0 else bars.right,
+            )
+            deckPickerBinding.reviewSummaryTextView.updatePadding(bottom = bars.bottom)
+
+            // hack for Roborazzi screenshot tests
+            val fabBottomOffset = if (isRobolectric) 12.dp.toPx(this) else -12.dp.toPx(this)
+            floatingActionButtonBinding.root.updatePadding(bottom = bars.bottom + fabBottomOffset)
+
+            setRecyclerViewBottomPaddingAbove(floatingActionButtonBinding.fabMain)
+            insets
+        }
+        floatingActionButtonBinding.fabMain.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            setRecyclerViewBottomPaddingAbove(v)
+        }
+        if (fragmented) {
+            val studyoptionsView = binding.studyoptionsFragment ?: return
+            ViewCompat.setOnApplyWindowInsetsListener(studyoptionsView) { studyOptions, insets ->
+                val bars = insets.getInsets(systemBars() or displayCutout())
+                studyOptions.updatePadding(right = bars.right, bottom = bars.bottom)
+                insets
+            }
+        }
+    }
+
+    private fun setupPullToSync() {
+        pullToSyncWrapper =
+            deckPickerBinding.pullToSyncWrapper.apply {
+                setDistanceToTriggerSync(SWIPE_TO_SYNC_TRIGGER_DISTANCE)
+                setOnRefreshListener {
+                    Timber.i("Pull to Sync: Syncing")
+                    pullToSyncWrapper.isRefreshing = false
+                    sync()
+                }
+            }
+        // Only allow pull-to-sync when the deck list is scrolled to the top.
+        deckPickerBinding.decks.doOnScrolled { _, _ ->
+            pullToSyncWrapper.isEnabled = decksLayoutManager.findFirstCompletelyVisibleItemPosition() == 0
+        }
+    }
+
     @Suppress("UNUSED_PARAMETER")
     private fun setupFlows() {
         fun onDeckDeleted(result: DeckDeletionResult) {
+            floatingActionButtonBinding.fabMain.isVisible = true
             showSnackbar(result.toHumanReadableString(), Snackbar.LENGTH_SHORT) {
                 setAction(R.string.undo) { undo() }
             }
@@ -682,11 +691,151 @@ open class DeckPicker :
 
         fun onDeckCountsChanged(unit: Unit) {
             updateDeckList()
-            if (fragmented) loadStudyOptionsFragment(false)
+            tryShowStudyOptionsPanel()
         }
 
         fun onDestinationChanged(destination: Destination) {
             startActivity(destination.toIntent(this))
+        }
+
+        fun onExportDeck(deckId: DeckId) {
+            ExportDialogFragment.newInstance(deckId).show(supportFragmentManager, "exportOptions")
+        }
+
+        fun onPromptUserToUpdateScheduler(op: Unit) {
+            SchedulerUpgradeDialog(
+                activity = this,
+                onUpgrade = {
+                    launchCatchingRequiringOneWaySyncDiscardUndo {
+                        this@DeckPicker.withProgress { withCol { sched.upgradeToV2() } }
+                        showThemedToast(this@DeckPicker, TR.schedulingUpdateDone(), false)
+                    }
+                },
+                onCancel = {
+                    onBackPressedDispatcher.onBackPressed()
+                },
+            ).showDialog()
+        }
+
+        fun onOptionsMenuUpdated(unused: OptionsMenuState) = invalidateOptionsMenu()
+
+        fun onStudiedTodayChanged(studiedToday: String) {
+            deckPickerBinding.reviewSummaryTextView.text = studiedToday
+            // Adjust bottom margin of fabLinearLayout based on reviewSummaryTextView height
+            deckPickerBinding.reviewSummaryTextView.doOnLayout { view ->
+                val layoutParams = floatingActionButtonBinding.fabLinearLayout.layoutParams as MarginLayoutParams
+                layoutParams.setMargins(0, 0, 0, view.height / 2)
+                floatingActionButtonBinding.fabLinearLayout.layoutParams = layoutParams
+            }
+        }
+
+        fun onCollectionStatusChanged(isInInitialState: Boolean) {
+            // Hide the background when there are no cards to improve text readability.
+            deckPickerBinding.background.isVisible = !isInInitialState
+            if (animationDisabled()) {
+                deckPickerBinding.deckPickerContent.isVisible = !isInInitialState
+                deckPickerBinding.noDecksPlaceholder.isVisible = isInInitialState
+                return
+            }
+
+            val decksListShown = deckPickerBinding.deckPickerContent.isVisible
+            val placeholderShown = deckPickerBinding.noDecksPlaceholder.isVisible
+            if (isInInitialState) {
+                deckPickerBinding.deckPickerContent.fadeOut(shortAnimDuration)
+                deckPickerBinding.noDecksPlaceholder.fadeIn(shortAnimDuration).startDelay =
+                    if (decksListShown) {
+                        shortAnimDuration * 2L
+                    } else {
+                        0L
+                    }
+            } else {
+                deckPickerBinding.deckPickerContent.fadeIn(shortAnimDuration).startDelay =
+                    if (placeholderShown) {
+                        shortAnimDuration * 2L
+                    } else {
+                        0L
+                    }
+                deckPickerBinding.noDecksPlaceholder.fadeOut(shortAnimDuration)
+            }
+        }
+
+        fun onResizingDividerVisibilityChanged(isVisible: Boolean) {
+            binding.resizingDivider?.isVisible = isVisible
+        }
+
+        fun onCardsDueChanged(dueCount: Int?) {
+            if (dueCount == null) {
+                supportActionBar?.subtitle = null
+                return
+            }
+
+            supportActionBar?.apply {
+                subtitle = if (dueCount == 0) null else resources.getQuantityString(R.plurals.widget_cards_due, dueCount, dueCount)
+                val toolbar = findViewById<Toolbar>(R.id.toolbar)
+                TooltipCompat.setTooltipText(toolbar, toolbar.subtitle)
+            }
+        }
+
+        fun onStudyOptionsVisibilityChanged(collectionHasNoCards: Boolean) {
+            invalidateOptionsMenu()
+            binding.studyoptionsFrame?.isVisible = !collectionHasNoCards
+        }
+
+        fun onDeckListChanged(deckList: FlattenedDeckList) {
+            deckListAdapter.submit(
+                data = deckList.data,
+                hasSubDecks = deckList.hasSubDecks,
+            )
+        }
+
+        fun onFocusedDeckChanged(deckId: DeckId?) {
+            val position = deckId?.let { viewModel.findDeckPosition(it) } ?: 0
+
+            // Skip centering if the deck is already on screen.
+            // Scrolling during a tap animation causes deck labels to overlap on older devices.
+            if (decksLayoutManager.positionIsVisible(position)) {
+                return
+            }
+            // HACK: a small delay is required before scrolling works
+            deckPickerBinding.decks.postDelayed({
+                decksLayoutManager.scrollToPositionWithOffset(position, deckPickerBinding.decks.height / 2)
+            }, 10)
+        }
+
+        fun onDecksReloaded(param: Unit) {
+            hideProgressBar()
+        }
+
+        fun onStartupResponse(response: StartupResponse) {
+            Timber.d("onStartupResponse: %s", response)
+            when (response) {
+                is StartupResponse.RequestPermissions -> {
+                    viewModel.flowOfStartupResponse.value = null // Prevent duplicate permission screen launches
+                    permissionScreenLauncher.launch(
+                        PermissionsActivity.getIntent(this, response.requiredPermissions),
+                    )
+                }
+
+                is StartupResponse.Success -> {
+                    // Set flowOfStartupResponse to null after handling so it isn't re-emitted on resume.
+                    // Must stay here: clearing in ViewModel would break cold start (collector is only active at RESUMED).
+                    viewModel.flowOfStartupResponse.value = null
+                    showStartupScreensAndDialogs(sharedPrefs(), 0)
+
+                    if (tryShowStudyOptionsPanel()) {
+                        ResizablePaneManager(
+                            parentLayout = requireNotNull(binding.deckpickerXlView) { "deckpickerXlView" },
+                            divider = requireNotNull(binding.resizingDivider) { "resizingDivider" },
+                            leftPane = deckPickerBinding.root,
+                            rightPane = requireNotNull(binding.studyoptionsFragment) { "studyoptionsFragment" },
+                            sharedPrefs = Prefs.getUiConfig(this),
+                            leftPaneWeightKey = PREF_DECK_PICKER_PANE_WEIGHT,
+                            rightPaneWeightKey = PREF_STUDY_OPTIONS_PANE_WEIGHT,
+                        )
+                    }
+                }
+                is StartupResponse.FatalError -> handleStartupFailure(response.failure)
+            }
         }
 
         fun onError(errorMessage: String) {
@@ -701,7 +850,24 @@ open class DeckPicker :
         viewModel.emptyCardsNotification.launchCollectionInLifecycleScope(::onCardsEmptied)
         viewModel.flowOfDeckCountsChanged.launchCollectionInLifecycleScope(::onDeckCountsChanged)
         viewModel.flowOfDestination.launchCollectionInLifecycleScope(::onDestinationChanged)
+        viewModel.flowOfNavigate.launchCollectionInLifecycleScope { navigate(it) }
+        viewModel.flowOfExportDeck.launchCollectionInLifecycleScope(::onExportDeck)
+        viewModel.flowOfCreateShortcut.launchCollectionInLifecycleScope(::createIcon)
+        viewModel.flowOfDisableShortcuts.launchCollectionInLifecycleScope(::disableDeckAndChildrenShortcuts)
         viewModel.onError.launchCollectionInLifecycleScope(::onError)
+        viewModel.flowOfPromptUserToUpdateScheduler.launchCollectionInLifecycleScope(::onPromptUserToUpdateScheduler)
+        viewModel.flowOfOptionsMenuState.filterNotNull().launchCollectionInLifecycleScope(::onOptionsMenuUpdated)
+        viewModel.flowOfStudiedTodayStats.launchCollectionInLifecycleScope(::onStudiedTodayChanged)
+        viewModel.flowOfDeckListInInitialState.filterNotNull().launchCollectionInLifecycleScope(::onCollectionStatusChanged)
+        viewModel.flowOfCardsDue.launchCollectionInLifecycleScope(::onCardsDueChanged)
+        viewModel.flowOfCollectionHasNoCards.launchCollectionInLifecycleScope(::onStudyOptionsVisibilityChanged)
+        viewModel.flowOfDeckList.launchCollectionInLifecycleScope(::onDeckListChanged)
+        viewModel.flowOfFocusedDeck.launchCollectionInLifecycleScope(::onFocusedDeckChanged)
+        viewModel.flowOfResizingDividerVisible.launchCollectionInLifecycleScope(::onResizingDividerVisibilityChanged)
+        viewModel.flowOfDecksReloaded.launchCollectionInLifecycleScope(::onDecksReloaded)
+        viewModel.flowOfStartupResponse.filterNotNull().launchCollectionInLifecycleScope(::onStartupResponse)
+        viewModel.flowOfShowContextMenu.launchCollectionInLifecycleScope(::showDeckPickerContextMenu)
+        viewModel.flowOfShowRightClickContextMenu.launchCollectionInLifecycleScope(::showDeckPickerRightClickContextMenu)
     }
 
     private val onReceiveContentListener =
@@ -711,7 +877,8 @@ open class DeckPicker :
             val clip = uriContent?.clip ?: return@OnReceiveContentListener remaining
             val uri = clip.getItemAt(0).uri
             if (!ImportUtils.FileImporter().isValidImportType(this, uri)) {
-                ImportResult.fromErrorString(getString(R.string.import_log_no_apkg))
+                // TODO: This does nothing
+                ImportResult.Failure(getString(R.string.import_log_no_apkg))
                 return@OnReceiveContentListener remaining
             }
 
@@ -740,7 +907,7 @@ open class DeckPicker :
                  * if fixed or given free hand to delete the shortcut with the help of API update this method and use the new one
                  */
                 // TODO: it feels buggy that this is not called on all deck deletion paths
-                disableDeckAndChildrenShortcuts(deckId)
+                viewModel.disableDeckAndChildrenShortcuts(deckId)
                 dismissAllDialogFragments()
                 deleteDeck(deckId)
             }
@@ -755,7 +922,7 @@ open class DeckPicker :
             }
             DeckPickerContextMenuOption.CREATE_SHORTCUT -> {
                 Timber.i("ContextMenu: Create icon for a deck")
-                createIcon(this, deckId)
+                viewModel.createIcon(deckId)
             }
             DeckPickerContextMenuOption.RENAME_DECK -> {
                 Timber.i("ContextMenu: Rename deck selected")
@@ -764,7 +931,7 @@ open class DeckPicker :
             }
             DeckPickerContextMenuOption.EXPORT_DECK -> {
                 Timber.i("ContextMenu: Export deck selected")
-                exportDeck(deckId)
+                viewModel.exportDeck(deckId)
             }
             DeckPickerContextMenuOption.UNBURY -> {
                 Timber.i("ContextMenu: Unbury deck selected")
@@ -809,32 +976,24 @@ open class DeckPicker :
     }
 
     /**
-     * The first call in showing dialogs for startup - error or success.
-     * Attempts startup if storage permission has been acquired, else, it requests the permission
-     *
-     * TODO This method is run on every activity recreation, which can happen often.
-     *   It seems that the original idea was for for this to only run once, on app start.
-     *   This method triggers backups, sync, and may re-show dialogs
-     *   that may have been dismissed. Make this run only once?
+     * @see DeckPickerViewModel.handleStartup
      */
     private fun handleStartup() {
-        if (collectionPermissionScreenWasOpened()) {
-            return
-        }
+        val context = appContext
 
-        Timber.d("handleStartup: Continuing after permission granted")
-        val failure = InitialActivity.getStartupFailureType(this)
-        startupError =
-            if (failure == null) {
-                // Show any necessary dialogs (e.g. changelog, special messages, etc)
-                val sharedPrefs = this.sharedPrefs()
-                showStartupScreensAndDialogs(sharedPrefs, 0)
-                false
-            } else {
-                // Show error dialogs
-                handleStartupFailure(failure)
-                true
+        val environment: AnkiDroidEnvironment =
+            object : AnkiDroidEnvironment {
+                private val permissions = selectStoragePermissions(context)
+
+                override fun hasRequiredPermissions(): Boolean = permissions.hasRequiredPermissions(context)
+
+                override val requiredPermissions: PermissionSet
+                    get() = permissions
+
+                override fun initializeAnkiDroidFolder(): Boolean = CollectionHelper.isCurrentAnkiDroidDirAccessible(context)
             }
+
+        viewModel.handleStartup(environment = environment)
     }
 
     @VisibleForTesting
@@ -860,21 +1019,7 @@ open class DeckPicker :
                 Timber.i("Displaying database locked error")
                 showDatabaseErrorDialog(DatabaseErrorDialogType.DIALOG_DB_LOCKED)
             }
-            is WebviewFailed ->
-                AlertDialog.Builder(this).show {
-                    title(R.string.ankidroid_init_failed_webview_title)
-                    message(
-                        text =
-                            getString(
-                                R.string.ankidroid_init_failed_webview,
-                                AnkiDroidApp.webViewErrorMessage,
-                            ),
-                    )
-                    positiveButton(R.string.close) {
-                        closeCollectionAndFinish()
-                    }
-                    cancelable(false)
-                }
+            is StartupFailure.InitializationError -> FatalErrorDialog.build(this, failure).show()
             is DiskFull -> displayNoStorageError()
             is DBError -> displayDatabaseFailure(CustomExceptionData.fromException(failure.exception))
         }
@@ -895,10 +1040,9 @@ open class DeckPicker :
             title(R.string.directory_inaccessible)
             customView(
                 contentView,
-                16.dp.toPx(this@DeckPicker),
-                0,
-                32.dp.toPx(this@DeckPicker),
-                32.dp.toPx(this@DeckPicker),
+                paddingTop = 16.dp.toPx(this@DeckPicker),
+                paddingStart = 32.dp.toPx(this@DeckPicker),
+                paddingEnd = 32.dp.toPx(this@DeckPicker),
             )
             positiveButton(R.string.open_settings) {
                 val settingsIntent = PreferencesActivity.getIntent(this@DeckPicker, AdvancedSettingsFragment::class)
@@ -917,41 +1061,25 @@ open class DeckPicker :
         showDatabaseErrorDialog(DatabaseErrorDialogType.DIALOG_DISK_FULL)
     }
 
-    // throws doesn't seem to be checked by the compiler - consider it to be documentation
-    @Throws(OutOfMemoryError::class)
-    private fun applyDeckPickerBackground(): Boolean {
-        val backgroundView = findViewById<ImageView>(R.id.background)
-        // Allow the user to clear data and get back to a good state if they provide an invalid background.
-        if (!this.sharedPrefs().getBoolean("deckPickerBackground", false)) {
-            Timber.d("No DeckPicker background preference")
-            backgroundView.setBackgroundResource(0)
-            return false
+    private suspend fun applyDeckPickerBackground() {
+        val result = BackgroundImage.resolve(this)
+        if (result is BackgroundImage.ResolveResult.Failure) {
+            showThemedToast(this, result.message(this), shortLength = false)
         }
-        val currentAnkiDroidDirectory = CollectionHelper.getCurrentAnkiDroidDirectory(this)
-        val imgFile = File(currentAnkiDroidDirectory, "DeckPickerBackground.png")
-        if (!imgFile.exists()) {
-            Timber.d("No DeckPicker background image")
-            backgroundView.setBackgroundResource(0)
-            return false
-        }
-
-        // TODO: Temporary fix to stop a crash on startup [15450], it can be removed either:
-        // * by moving this check to an upgrade path
-        // * once enough time has passed
-        val size = BackgroundImage.getBackgroundImageDimensions(this)
-        if (size.width * size.height * BITMAP_BYTES_PER_PIXEL > BackgroundImage.MAX_BITMAP_SIZE) {
-            Timber.w("DeckPicker background image dimensions too large")
-            backgroundView.setBackgroundResource(0)
-            return false
-        }
-
-        Timber.i("Applying background")
-        val drawable = Drawable.createFromPath(imgFile.absolutePath)
-        backgroundView.setImageDrawable(drawable)
-        return true
+        val drawable = (result as? BackgroundImage.ResolveResult.Ready)?.drawable
+        val applied =
+            deckPickerBinding.background.setImageDrawableSafe(drawable) {
+                showThemedToast(this, getString(R.string.background_image_too_large), shortLength = false)
+            }
+        // activityHasBackground calls notifyDataSetChanged, ensure only 1 call
+        deckListAdapter.activityHasBackground = applied && drawable != null
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        if (viewModel.flowOfStartupResponse.value is StartupResponse.FatalError) {
+            return false
+        }
+
         Timber.d("onCreateOptionsMenu()")
         floatingActionMenu.closeFloatingActionMenu(applyRiseAndShrinkAnimation = false)
         // TODO: Refactor menu handling logic to the activity
@@ -968,6 +1096,11 @@ open class DeckPicker :
         toolbarSearchView?.maxWidth = Integer.MAX_VALUE
 
         menu.findItem(R.id.action_export_collection)?.title = TR.actionsExport()
+        menu.findItem(R.id.action_check_database)?.title = TR.sentenceCase.checkDatabase
+        menu.findItem(R.id.action_check_media)?.title = TR.sentenceCase.checkMediaAction
+        menu.findItem(R.id.action_empty_cards)?.title = TR.sentenceCase.emptyCards
+        menu.findItem(R.id.action_deck_rename)?.title = TR.sentenceCase.renameDeck
+        menu.findItem(R.id.action_deck_delete)?.title = TR.sentenceCase.deleteDeck
         setupMediaSyncMenuItem(menu)
         // redraw menu synchronously to avoid flicker
         updateMenuFromState(menu)
@@ -978,12 +1111,10 @@ open class DeckPicker :
         // into CollectionManager, and awaiting that.
         createMenuJob =
             launchCatchingTask {
-                updateMenuState()
+                viewModel.refreshMenuState()
                 updateSearchVisibilityFromState(menu)
                 updateDeckRelatedMenuItems(menu)
-                if (!fragmented) {
-                    updateMenuFromState(menu)
-                }
+                updateMenuFromState(menu)
             }
         return super.onCreateOptionsMenu(menu)
     }
@@ -1030,6 +1161,7 @@ open class DeckPicker :
                     Timber.i("DeckPicker:: SearchItem opened")
                     // Hide the floating action button if it is visible
                     floatingActionMenu.hideFloatingActionButton()
+                    activeSnackBar?.anchorView = null
                     return true
                 }
 
@@ -1038,6 +1170,7 @@ open class DeckPicker :
                     Timber.i("DeckPicker:: SearchItem closed")
                     // Show the floating action button if it is hidden
                     floatingActionMenu.showFloatingActionButton()
+                    activeSnackBar?.anchorView = floatingActionButtonBinding.fabMain
                     return true
                 }
             },
@@ -1053,16 +1186,7 @@ open class DeckPicker :
                     }
 
                     override fun onQueryTextChange(newText: String): Boolean {
-                        val adapter = recyclerView.adapter as DeckAdapter
-                        launchCatchingTask {
-                            val selectedDeckId = withCol { decks.current().id }
-                            dueTree?.let {
-                                adapter.submit(
-                                    data = it.filterAndFlattenDisplay(newText, selectedDeckId),
-                                    hasSubDecks = it.children.any { deckNode -> deckNode.children.any() },
-                                )
-                            }
-                        }
+                        viewModel.updateDeckFilter(newText)
                         return true
                     }
                 },
@@ -1072,28 +1196,18 @@ open class DeckPicker :
     }
 
     fun updateMenuFromState(menu: Menu) {
-        optionsMenuState?.run {
+        viewModel.optionsMenuState?.run {
             updateUndoLabelFromState(menu.findItem(R.id.action_undo), undoLabel, undoAvailable)
             updateSyncIconFromState(menu.findItem(R.id.action_sync), this)
         }
         updateDeckRelatedMenuItems(menu)
     }
 
-    private suspend fun updateUndoMenuState() {
-        withOpenColOrNull {
-            optionsMenuState =
-                optionsMenuState?.copy(
-                    undoLabel = undoLabel(),
-                    undoAvailable = undoAvailable(),
-                )
-        }
-    }
-
     /**
      * Shows/hides deck related menu items based on the collection being empty or not.
      */
     private fun updateDeckRelatedMenuItems(menu: Menu) {
-        optionsMenuState?.run {
+        viewModel.optionsMenuState?.run {
             menu.findItem(R.id.action_deck_rename)?.isVisible = !isColEmpty
             menu.findItem(R.id.action_deck_delete)?.isVisible = !isColEmpty
             // added to the menu by StudyOptionsFragment
@@ -1102,8 +1216,8 @@ open class DeckPicker :
     }
 
     private fun updateSearchVisibilityFromState(menu: Menu) {
-        optionsMenuState?.run {
-            menu.findItem(R.id.deck_picker_action_filter).isVisible = searchIcon
+        viewModel.optionsMenuState?.run {
+            menu.findItem(R.id.deck_picker_action_filter)?.isVisible = searchIcon
         }
     }
 
@@ -1154,34 +1268,6 @@ open class DeckPicker :
         }
     }
 
-    @VisibleForTesting
-    suspend fun updateMenuState() {
-        optionsMenuState =
-            withOpenColOrNull {
-                val searchIcon = decks.count() >= 10
-                val undoLabel = undoLabel()
-                val undoAvailable = undoAvailable()
-                // besides checking for cards being available also consider if we have empty decks
-                val isColEmpty = isEmpty && decks.count() == 1
-                // the correct sync status is fetched in the next call so "Normal" is used as a placeholder
-                // the sync status is calculated in the next call so "Normal" is used as a placeholder
-                OptionsMenuState(searchIcon, undoLabel, SyncIconState.Normal, undoAvailable, isColEmpty)
-            }?.let { (searchIcon, undoLabel, _, undoAvailable, isColEmpty) ->
-                val syncIcon = fetchSyncStatus()
-                OptionsMenuState(searchIcon, undoLabel, syncIcon, undoAvailable, isColEmpty)
-            }
-    }
-
-    private suspend fun fetchSyncStatus(): SyncIconState {
-        val auth = syncAuth()
-        return when (SyncStatus.getSyncStatus(this, auth)) {
-            SyncStatus.BADGE_DISABLED, SyncStatus.NO_CHANGES, SyncStatus.ERROR -> SyncIconState.Normal
-            SyncStatus.HAS_CHANGES -> SyncIconState.PendingChanges
-            SyncStatus.NO_ACCOUNT -> SyncIconState.NotLoggedIn
-            SyncStatus.ONE_WAY -> SyncIconState.OneWay
-        }
-    }
-
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (drawerToggle.onOptionsItemSelected(item)) {
             return true
@@ -1198,6 +1284,7 @@ open class DeckPicker :
             }
             R.id.action_sync -> {
                 Timber.i("DeckPicker:: Sync button pressed")
+                toolbarSearchItem?.collapseActionView()
                 val actionProvider = MenuItemCompat.getActionProvider(item) as? SyncActionProvider
                 if (actionProvider?.isProgressShown == true) {
                     launchCatchingTask {
@@ -1261,14 +1348,28 @@ open class DeckPicker :
                 ExportDialogFragment.newInstance().show(supportFragmentManager, "exportDialog")
                 return true
             }
+            R.id.action_create_backup -> {
+                Timber.i("DeckPicker::Create backup")
+                createBackup()
+                return true
+            }
             else -> return super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun createBackup() {
+        launchCatchingTask {
+            withProgress(message = TR.profilesCreatingBackup()) {
+                performBackupInBackground(true)
+            }
+            showThemedToast(this@DeckPicker, TR.profilesBackupCreated(), false)
         }
     }
 
     private fun showMediaCheckDialog() {
         Timber.i("showing media check dialog")
         AlertDialog.Builder(this).show {
-            title(text = getString(R.string.check_media_title))
+            title(text = TR.sentenceCase.checkMediaTitle)
             message(text = getString(R.string.check_media_warning))
             positiveButton(R.string.dialog_ok) {
                 Timber.i("Starting media check")
@@ -1279,17 +1380,7 @@ open class DeckPicker :
     }
 
     fun showCreateFilteredDeckDialog() {
-        val createFilteredDeckDialog =
-            CreateDeckDialog(this@DeckPicker, R.string.new_deck, CreateDeckDialog.DeckDialogType.FILTERED_DECK, null)
-        createFilteredDeckDialog.onNewDeckCreated = { deckId ->
-            // a filtered deck was created
-            viewModel.openDeckOptions(deckId, isFiltered = true)
-        }
-        launchCatchingTask {
-            withProgress {
-                createFilteredDeckDialog.showFilteredDeckDialog()
-            }
-        }
+        startActivity(FilteredDeckOptionsFragment.getIntent(this))
     }
 
     fun exportCollection() {
@@ -1299,6 +1390,7 @@ open class DeckPicker :
     private fun processReviewResults(resultCode: Int) {
         if (resultCode == AbstractFlashcardViewer.RESULT_NO_MORE_CARDS) {
             CongratsPage.onReviewsCompleted(this, getColUnsafe.sched.totalCount() == 0)
+            fragment?.refreshInterface()
         }
     }
 
@@ -1318,9 +1410,10 @@ open class DeckPicker :
     fun refreshState() {
         // Due to the App Introduction, this may be called before permission has been granted.
         if (syncOnResume && hasCollectionStoragePermissions()) {
-            Timber.i("Performing Sync on Resume")
-            sync()
             syncOnResume = false
+            Timber.i("Performing Sync on Resume")
+            Permissions.requestNotificationPermissionsForSyncing(this)
+            sync()
         } else {
             selectNavigationItem(R.id.nav_decks)
             updateDeckList()
@@ -1356,20 +1449,8 @@ open class DeckPicker :
     override fun onPause() {
         activityPaused = true
         // The deck count will be computed on resume. No need to compute it now
-        loadDeckCounts?.cancel()
+        viewModel.loadDeckCounts?.cancel()
         super.onPause()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        WidgetStatus.updateInBackground(this@DeckPicker)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        if (progressDialog != null && progressDialog!!.isShowing) {
-            progressDialog!!.dismiss()
-        }
     }
 
     /**
@@ -1402,25 +1483,18 @@ open class DeckPicker :
             }
         }
 
-        fun syncIntervalPassed(): Boolean {
-            val lastSyncTime = sharedPrefs().getLong("lastSyncTime", 0)
-            val automaticSyncIntervalInMS = AUTOMATIC_SYNC_MINIMAL_INTERVAL_IN_MINUTES * 60 * 1000
-            return TimeManager.time.intTimeMS() - lastSyncTime > automaticSyncIntervalInMS
-        }
-
-        val isBlockedByMeteredConnection =
-            !sharedPrefs().getBoolean(getString(R.string.metered_sync_key), false) &&
-                isActiveNetworkMetered()
+        fun syncIntervalPassed(): Boolean =
+            (TimeManager.time.intTimeMS() - Prefs.lastSyncTime) > AUTOMATIC_SYNC_MINIMAL_INTERVAL.inWholeMilliseconds
 
         when {
             !Prefs.isAutoSyncEnabled -> Timber.d("autoSync: not enabled")
-            isBlockedByMeteredConnection -> Timber.d("autoSync: blocked by metered connection")
+            MeteredSyncPolicy.shouldBlock() -> Timber.d("autoSync: blocked by metered connection")
             !NetworkUtils.isOnline -> Timber.d("autoSync: offline")
             !runInBackground && !syncIntervalPassed() -> Timber.d("autoSync: interval not passed")
             !isLoggedIn() -> Timber.d("autoSync: not logged in")
             !areThereChangesToSync() -> {
                 Timber.d("autoSync: no collection changes to sync. Syncing media if set")
-                if (shouldFetchMedia(sharedPrefs())) {
+                if (shouldFetchMedia()) {
                     val auth = syncAuth() ?: return false
                     SyncMediaWorker.start(this, auth)
                 }
@@ -1430,7 +1504,7 @@ open class DeckPicker :
                 if (runInBackground) {
                     Timber.i("autoSync: starting background")
                     val auth = syncAuth() ?: return false
-                    SyncWorker.start(this, auth, shouldFetchMedia(sharedPrefs()))
+                    SyncWorker.start(this, auth, shouldFetchMedia())
                 } else {
                     Timber.i("autoSync: starting foreground")
                     sync()
@@ -1456,7 +1530,11 @@ open class DeckPicker :
                 return true
             }
             KeyEvent.KEYCODE_B -> {
-                if (event.isCtrlPressed) {
+                if (event.isShiftPressed && event.isCtrlPressed) {
+                    // shortcut SHIFT + CTRL + B
+                    Timber.i("Create backup from keypress")
+                    createBackup()
+                } else if (event.isCtrlPressed) {
                     // Shortcut: CTRL + B
                     Timber.i("show restore backup dialog from keypress")
                     showDatabaseErrorDialog(DatabaseErrorDialogType.DIALOG_CONFIRM_RESTORE_BACKUP)
@@ -1515,7 +1593,7 @@ open class DeckPicker :
                     if (event.isShiftPressed) {
                         // Shortcut: Shift + DEL - Delete deck without confirmation dialog
                         Timber.i("Shift+DEL: Deck deck without confirmation")
-                        deleteDeck(viewModel.focusedDeck)
+                        viewModel.focusedDeck?.let { did -> deleteDeck(did) }
                     } else {
                         // Shortcut: DEL
                         Timber.i("Delete Deck from keypress")
@@ -1530,7 +1608,7 @@ open class DeckPicker :
                 // that is, when it appears in the trailing study option fragment
                 if (fragmented) {
                     Timber.i("Rename Deck from keypress")
-                    renameDeckDialog(viewModel.focusedDeck)
+                    viewModel.focusedDeck?.let { did -> renameDeckDialog(did) }
                     return true
                 }
             }
@@ -1578,18 +1656,24 @@ open class DeckPicker :
      */
     private fun showDeleteDeckConfirmationDialog() =
         launchCatchingTask {
+            val focusedDeck =
+                viewModel.focusedDeck ?: run {
+                    Timber.w("no focused deck")
+                    return@launchCatchingTask
+                }
+
             val (deckName, totalCards, isFilteredDeck) =
                 withCol {
                     Triple(
-                        decks.name(viewModel.focusedDeck),
-                        decks.cardCount(viewModel.focusedDeck, includeSubdecks = true),
-                        decks.isFiltered(viewModel.focusedDeck),
+                        decks.name(focusedDeck),
+                        decks.cardCount(focusedDeck, includeSubdecks = true),
+                        decks.isFiltered(focusedDeck),
                     )
                 }
             val confirmDeleteDeckDialog =
                 DeckPickerConfirmDeleteDeckDialog.newInstance(
                     deckName = deckName,
-                    deckId = viewModel.focusedDeck,
+                    deckId = focusedDeck,
                     totalCards = totalCards,
                     isFilteredDeck = isFilteredDeck,
                 )
@@ -1603,49 +1687,15 @@ open class DeckPicker :
      * Automatic sync
      */
     private fun onFinishedStartup() {
-        // Force a one-way sync if flag was set in upgrade path, asking the user to confirm if necessary
-        if (recommendOneWaySync) {
-            recommendOneWaySync = false
-            try {
-                getColUnsafe.modSchema()
-            } catch (e: ConfirmModSchemaException) {
-                Timber.w("Forcing one-way sync")
-                e.log()
-                // If libanki determines it's necessary to confirm the one-way sync then show a confirmation dialog
-                // We have to show the dialog via the DialogHandler since this method is called via an async task
-                val res = resources
-                val message =
-                    """
-                    ${res.getString(R.string.full_sync_confirmation_upgrade)}
-                    
-                    ${res.getString(R.string.full_sync_confirmation)}
-                    """.trimIndent()
-
-                dialogHandler.sendMessage(OneWaySyncDialog(message).toMessage())
-            }
-        } else {
-            launchCatchingTask {
-                if (!automaticSync()) {
-                    BackupPromptDialog.showIfAvailable(this@DeckPicker)
-                }
+        launchCatchingTask {
+            if (!automaticSync()) {
+                BackupPromptDialog.showIfAvailable(this@DeckPicker)
             }
         }
     }
 
     private fun showCollectionErrorDialog() {
         dialogHandler.sendMessage(CollectionLoadingErrorDialog().toMessage())
-    }
-
-    @VisibleForTesting(otherwise = VisibleForTesting.PRIVATE)
-    suspend fun toggleDeckExpand(did: DeckId) {
-        // update DB
-        getColUnsafe.decks.collapse(did)
-        // update stored state
-        dueTree?.find(did)?.run {
-            collapsed = !collapsed
-        }
-        renderPage(getColUnsafe.isEmpty)
-        dismissAllDialogFragments()
     }
 
     // VisibleForTesting: method is mocked, should be replaced
@@ -1658,17 +1708,6 @@ open class DeckPicker :
         preferences: SharedPreferences,
         skip: Int,
     ) {
-        // For Android 8/8.1 we want to use software rendering by default or the Reviewer UI is broken #7369
-        if (sdkVersion == Build.VERSION_CODES.O ||
-            sdkVersion == Build.VERSION_CODES.O_MR1
-        ) {
-            if (!preferences.contains("softwareRender")) {
-                Timber.i("Android 8/8.1 detected with no render preference. Turning on software render.")
-                preferences.edit { putBoolean("softwareRender", true) }
-            } else {
-                Timber.i("Android 8/8.1 detected, software render preference already exists.")
-            }
-        }
         if (!BackupManager.enoughDiscSpace(CollectionHelper.getCurrentAnkiDroidDirectory(this))) {
             Timber.i("Not enough space to do backup")
             showDialogFragment(DeckPickerNoSpaceLeftDialog.newInstance())
@@ -1692,83 +1731,17 @@ open class DeckPicker :
             val current = VersionUtils.pkgVersionCode
             Timber.i("Current AnkiDroid version: %s", current)
             val previous: Long =
-                if (preferences.contains(UPGRADE_VERSION_KEY)) {
+                if (preferences.contains(DeckPickerViewModel.UPGRADE_VERSION_KEY)) {
                     // Upgrading currently installed app
-                    getPreviousVersion(preferences, current)
+                    viewModel.getPreviousVersion(preferences, current)
                 } else {
                     // Fresh install
                     current
                 }
-            preferences.edit { putLong(UPGRADE_VERSION_KEY, current) }
-            // Delete the media database made by any version before 2.3 beta due to upgrade errors.
-            // It is rebuilt on the next sync or media check
-            if (previous < 20300200) {
-                Timber.i("Deleting media database")
-                val mediaDb = File(CollectionHelper.getCurrentAnkiDroidDirectory(this), "collection.media.ad.db2")
-                if (mediaDb.exists()) {
-                    mediaDb.delete()
-                }
-            }
-            // Recommend the user to do a full-sync if they're upgrading from before 2.3.1beta8
-            if (previous < 20301208) {
-                Timber.i("Recommend the user to do a full-sync")
-                recommendOneWaySync = true
-            }
+            preferences.edit { putLong(DeckPickerViewModel.UPGRADE_VERSION_KEY, current) }
 
-            // Fix "font-family" definition in templates created by AnkiDroid before 2.6alpha23
-            if (previous < 20600123) {
-                Timber.i("Fixing font-family definition in templates")
-                try {
-                    val notetypes = getColUnsafe.notetypes
-                    for (noteType in notetypes.all()) {
-                        val css = noteType.css
-                        @Suppress("SpellCheckingInspection")
-                        if (css.contains("font-familiy")) {
-                            noteType.css = css.replace("font-familiy", "font-family")
-                            notetypes.save(noteType)
-                        }
-                    }
-                } catch (e: JSONException) {
-                    Timber.e(e, "Failed to upgrade css definitions.")
-                }
-            }
-
-            // Check if preference upgrade or database check required, otherwise go to new feature screen
-            val upgradeDbVersion = AnkiDroidApp.CHECK_DB_AT_VERSION
-
-            // Specifying a checkpoint in the future is not supported, please don't do it!
-            if (current < upgradeDbVersion) {
-                Timber.e("Invalid value for CHECK_DB_AT_VERSION")
-                postSnackbar("Invalid value for CHECK_DB_AT_VERSION")
-                onFinishedStartup()
-                return
-            }
-
-            // Skip full DB check if the basic check is OK
-            // TODO: remove this variable if we really want to do the full db check on every user
-            val skipDbCheck = false
-            // if (previous < upgradeDbVersion && getCol().basicCheck()) {
-            //    skipDbCheck = true;
-            // }
             val upgradedPreferences = InitialActivity.upgradePreferences(this, previous)
             // Integrity check loads asynchronously and then restart deck picker when finished
-            if (!skipDbCheck && previous < upgradeDbVersion) {
-                Timber.i("showStartupScreensAndDialogs() running integrityCheck()")
-                // #5852 - since we may have a warning about disk space, we don't want to force a check database
-                // and show a warning before the user knows what is happening.
-                AlertDialog.Builder(this).show {
-                    title(R.string.integrity_check_startup_title)
-                    message(R.string.integrity_check_startup_content)
-                    positiveButton(R.string.check_db) {
-                        integrityCheck()
-                    }
-                    negativeButton(R.string.close) {
-                        ActivityCompat.recreate(this@DeckPicker)
-                    }
-                    cancelable(false)
-                }
-                return
-            }
             if (upgradedPreferences) {
                 Timber.i("Updated preferences with no integrity check - restarting activity")
                 // If integrityCheck() doesn't occur, but we did update preferences we should restart DeckPicker to
@@ -1804,53 +1777,12 @@ open class DeckPicker :
         text: CharSequence,
         duration: Int = Snackbar.LENGTH_LONG,
     ) {
-        val view: View? = findViewById(R.id.root_layout)
-        if (view != null) {
-            view.post {
-                showSnackbar(text, duration)
-            }
-        } else {
-            showSnackbar(text, duration)
-        }
+        binding.rootLayout.post { showSnackbar(text, duration) }
     }
 
     @VisibleForTesting
     protected open fun displayAnalyticsOptInDialog() {
         showDialogFragment(DeckPickerAnalyticsOptInDialog.newInstance())
-    }
-
-    @SuppressLint("UseKtx") // keep SharedPreferences.edit() instead of edit {} fot tests
-    fun getPreviousVersion(
-        preferences: SharedPreferences,
-        current: Long,
-    ): Long {
-        var previous: Long
-        try {
-            previous = preferences.getLong(UPGRADE_VERSION_KEY, current)
-        } catch (e: ClassCastException) {
-            Timber.w(e)
-            previous =
-                try {
-                    // set 20900203 to default value, as it's the latest version that stores integer in shared prefs
-                    preferences.getInt(UPGRADE_VERSION_KEY, 20900203).toLong()
-                } catch (cce: ClassCastException) {
-                    Timber.w(cce)
-                    // Previous versions stored this as a string.
-                    val s = preferences.getString(UPGRADE_VERSION_KEY, "")
-                    // The last version of AnkiDroid that stored this as a string was 2.0.2.
-                    // We manually set the version here, but anything older will force a DB check.
-                    if ("2.0.2" == s) {
-                        40
-                    } else {
-                        0
-                    }
-                }
-            Timber.d("Updating shared preferences stored key %s type to long", UPGRADE_VERSION_KEY)
-            // Expected Editor.putLong to be called later to update the value in shared prefs
-            preferences.edit().remove(UPGRADE_VERSION_KEY).apply()
-        }
-        Timber.i("Previous AnkiDroid version: %s", previous)
-        return previous
     }
 
     private fun undo() {
@@ -1893,11 +1825,11 @@ open class DeckPicker :
             Timber.d("doInBackgroundRepairCollection")
             val result =
                 withProgress(resources.getString(R.string.backup_repair_deck_progress)) {
-                    withCol {
-                        Timber.i("RepairCollection: Closing collection")
-                        close()
-                        BackupManager.repairCollection(this@withCol)
-                    }
+                    Timber.i("RepairCollection: Closing collection")
+                    CollectionManager.ensureClosed()
+                    val colFile =
+                        CollectionManager.collectionPathInValidFolder().requireDiskBasedCollection().colDb
+                    BackupManager.repairCollection(colFile)
                 }
             if (!result) {
                 showThemedToast(this@DeckPicker, resources.getString(R.string.deck_repair_error), true)
@@ -1914,7 +1846,7 @@ open class DeckPicker :
         if (status.shouldWarnOnIntegrityCheck()) {
             Timber.d("Displaying File Size confirmation")
             AlertDialog.Builder(this).show {
-                title(R.string.check_db_title)
+                title(text = TR.sentenceCase.checkDatabase)
                 message(text = status.getWarningDetails(this@DeckPicker))
                 positiveButton(R.string.integrity_check_continue_anyway) {
                     performIntegrityCheck()
@@ -1933,11 +1865,6 @@ open class DeckPicker :
 
     override fun mediaCheck() {
         showMediaCheckDialog()
-    }
-
-    open fun handleDbError() {
-        Timber.i("Displaying Database Error")
-        showDatabaseErrorDialog(DatabaseErrorDialogType.DIALOG_LOAD_FAILED)
     }
 
     open fun handleDbLocked() {
@@ -1968,49 +1895,27 @@ open class DeckPicker :
      * from the mSyncConflictResolutionListener if the first attempt determines that a full-sync is required.
      */
     override fun sync(conflict: ConflictResolution?) {
-        val preferences = baseContext.sharedPrefs()
-
-        val hkey = preferences.getString("hkey", "")
-        if (hkey!!.isEmpty()) {
+        val hkey = Prefs.hkey
+        if (hkey.isNullOrEmpty()) {
             Timber.w("User not logged in")
             pullToSyncWrapper.isRefreshing = false
             showSyncErrorDialog(SyncErrorDialog.Type.DIALOG_USER_NOT_LOGGED_IN_SYNC)
             return
         }
 
-        MyAccount.checkNotificationPermission(this, notificationPermissionLauncher)
-
-        /** Nested function that makes the connection to
-         * the sync server and starts syncing the data */
-        fun doSync() {
-            handleNewSync(conflict, shouldFetchMedia(preferences))
-        }
-        // Warn the user in case the connection is metered
-        val meteredSyncIsAllowed =
-            preferences.getBoolean(getString(R.string.metered_sync_key), false)
-        if (!meteredSyncIsAllowed && isActiveNetworkMetered()) {
-            AlertDialog.Builder(this).show {
-                message(R.string.metered_sync_data_warning)
-                positiveButton(R.string.dialog_continue) { doSync() }
-                negativeButton(R.string.dialog_cancel)
-                checkBoxPrompt(R.string.button_do_not_show_again) { isCheckboxChecked ->
-                    preferences.edit {
-                        putBoolean(
-                            getString(R.string.metered_sync_key),
-                            isCheckboxChecked,
-                        )
-                    }
-                }
-            }
-        } else {
-            doSync()
+        MeteredSyncPolicy.confirmThen(
+            // After selecting 'upload/download', the user has already accepted the metered warning.
+            skipPrompt = conflict != null,
+            // TODO: why is this needed? 1f91b2868d
+            onDialogShown = ::refreshState,
+        ) {
+            handleNewSync(conflict, shouldFetchMedia())
         }
     }
 
     override fun loginToSyncServer() {
-        val myAccount = Intent(this, MyAccount::class.java)
-        myAccount.putExtra("notLoggedIn", true)
-        loginForSyncLauncher.launch(myAccount)
+        val intent = AccountActivity.getIntent(this, forResult = true)
+        loginForSyncLauncher.launch(intent)
     }
 
     // Callback to import a file -- adding it to existing collection
@@ -2026,27 +1931,22 @@ open class DeckPicker :
     }
 
     /**
-     * Load a new studyOptionsFragment. If withDeckOptions is true, the deck options activity will
-     * be loaded on top of it. Use this flag when creating a new filtered deck to allow the user to
-     * modify the filter settings before being shown the fragment. The fragment itself will handle
-     * rebuilding the deck if the settings change.
+     * Displays [StudyOptionsFragment] in a side panel on larger devices
+     *
+     * @see [ActivityHomescreenBinding.studyoptionsFragment]
+     *
+     * @return whether the panel was shown
      */
-    private fun loadStudyOptionsFragment(withDeckOptions: Boolean) {
-        val details = StudyOptionsFragment.newInstance(withDeckOptions)
+    private fun tryShowStudyOptionsPanel(): Boolean {
+        val containerId = binding.studyoptionsFragment?.id ?: return false
         supportFragmentManager.commit {
-            replace(R.id.studyoptions_fragment, details)
+            replace(containerId, StudyOptionsFragment())
         }
+        return true
     }
 
     val fragment: StudyOptionsFragment?
-        get() {
-            val frag = supportFragmentManager.findFragmentById(R.id.studyoptions_fragment)
-            return if (frag is StudyOptionsFragment) {
-                frag
-            } else {
-                null
-            }
-        }
+        get() = supportFragmentManager.findFragmentById(R.id.studyoptions_fragment) as? StudyOptionsFragment
 
     /**
      * Refresh the deck picker when the SD card is inserted.
@@ -2068,54 +1968,25 @@ open class DeckPicker :
         startActivity(intent)
     }
 
-    private fun openStudyOptions(
-        @Suppress("SameParameterValue") withDeckOptions: Boolean,
-    ) {
-        if (fragmented) {
-            // The fragment will show the study options screen instead of launching a new activity.
-            loadStudyOptionsFragment(withDeckOptions)
-        } else {
-            val intent = Intent()
-            intent.putExtra("withDeckOptions", withDeckOptions)
-            intent.setClass(this, StudyOptionsActivity::class.java)
-            reviewLauncher.launch(intent)
-        }
+    private fun openStudyOptions() {
+        if (tryShowStudyOptionsPanel()) return
+
+        // otherwise, we need to launch the activity
+        Timber.i("Opening Study Options")
+        val intent = Intent()
+        intent.setClass(this, StudyOptionsActivity::class.java)
+        reviewLauncher.launch(intent)
     }
 
     private fun openReviewerOrStudyOptions(selectionType: DeckSelectionType) {
         when (selectionType) {
             DeckSelectionType.DEFAULT -> {
-                if (fragmented) {
-                    openStudyOptions(false)
-                } else {
-                    openReviewer()
-                }
-                return
-            }
-            DeckSelectionType.SHOW_STUDY_OPTIONS -> {
-                openStudyOptions(false)
-                return
-            }
-            DeckSelectionType.SKIP_STUDY_OPTIONS -> {
+                if (tryShowStudyOptionsPanel()) return
                 openReviewer()
-                return
             }
+            DeckSelectionType.SHOW_STUDY_OPTIONS -> openStudyOptions()
+            DeckSelectionType.SKIP_STUDY_OPTIONS -> openReviewer()
         }
-    }
-
-    private fun promptUserToUpdateScheduler() {
-        SchedulerUpgradeDialog(
-            activity = this,
-            onUpgrade = {
-                launchCatchingRequiringOneWaySync {
-                    this@DeckPicker.withProgress { withCol { sched.upgradeToV2() } }
-                    showThemedToast(this@DeckPicker, TR.schedulingUpdateDone(), false)
-                }
-            },
-            onCancel = {
-                onBackPressedDispatcher.onBackPressed()
-            },
-        ).showDialog()
     }
 
     @NeedsTest("14608: Ensure that the deck options refer to the selected deck")
@@ -2137,15 +2008,13 @@ open class DeckPicker :
 
         /** Check if we need to update the fragment or update the deck list */
         fun updateUi() {
-            if (fragmented) {
-                // Tablets must always show the study options that corresponds to the current deck,
-                // regardless of whether the deck is currently reviewable or not.
-                openStudyOptions(withDeckOptions = false)
-            } else {
-                // On phones, we update the deck list to ensure the currently selected deck is
-                // highlighted correctly.
-                updateDeckList()
-            }
+            // Tablets must always show the study options that corresponds to the current deck,
+            // regardless of whether the deck is currently reviewable or not.
+            if (tryShowStudyOptionsPanel()) return
+
+            // On phones, we update the deck list to ensure the currently selected deck is
+            // highlighted correctly.
+            updateDeckList()
         }
 
         withCol { decks.select(did) }
@@ -2153,13 +2022,16 @@ open class DeckPicker :
         // Also forget the last deck used by the Browser
         CardBrowser.clearLastDeckId()
         viewModel.focusedDeck = did
-        val deck = getNodeByDid(did)
-        if (deck.hasCardsReadyToStudy()) {
+
+        // TODO: Reuse dueTree from ViewModel instead of recalculating for better performance.
+        val deck = withCol { sched.deckDueTree().find(did) }
+        if (deck?.hasCardsReadyToStudy() == true) {
             openReviewerOrStudyOptions(selectionType)
             return
         }
 
-        if (!deck.filtered && isDeckAndSubdeckEmpty(did)) {
+        val isEmpty = withCol { decks.cardCount(did, includeSubdecks = true) == 0 }
+        if (!deck?.filtered!! && isEmpty) {
             showEmptyDeckSnackbar()
             updateUi()
         } else {
@@ -2168,234 +2040,40 @@ open class DeckPicker :
     }
 
     /**
-     * Scroll the deck list so that it is centered on the current deck.
-     *
-     * @param did The deck ID of the deck to select.
-     */
-    private fun scrollDecklistToDeck(did: DeckId) {
-        val position = findDeckPosition(did)
-        recyclerViewLayoutManager.scrollToPositionWithOffset(position, recyclerView.height / 2)
-    }
-
-    /**
-     * Return the position of the deck in the deck list. If the deck is a child of a collapsed deck
-     * (i.e., not visible in the deck list), then the position of the parent deck is returned instead.
-     *
-     * An invalid deck ID will return position 0.
-     */
-    private fun findDeckPosition(did: DeckId): Int {
-        deckListAdapter.currentList.forEachIndexed { index, treeNode ->
-            if (treeNode.did == did) {
-                return index
-            }
-        }
-
-        // If the deck is not in our list, we search again using the immediate parent
-        // If the deck is not found, return 0
-        val collapsedDeck = dueTree?.find(did) ?: return 0
-        val parent = collapsedDeck.parent?.get() ?: return 0
-        return findDeckPosition(parent.did)
-    }
-
-    /**
-     * Launch an asynchronous task to rebuild the deck list and recalculate the deck counts. Use this
-     * after any change to a deck (e.g., rename, importing, add/delete) that needs to be reflected
-     * in the deck list.
-     *
-     * This method also triggers an update for the widget to reflect the newly calculated counts.
+     * @see DeckPickerViewModel.updateDeckList
      */
     @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
-    @RustCleanup("backup with 5 minute timer, instead of deck list refresh")
     fun updateDeckList() {
-        if (!CollectionManager.isOpenUnsafe()) {
-            return
-        }
-        if (Build.FINGERPRINT != "robolectric") {
-            // uses user's desktop settings to determine whether a backup
-            // actually happens
-            performBackupInBackground()
-        }
-        Timber.d("updateDeckList")
-        loadDeckCounts?.cancel()
-        loadDeckCounts =
-            launchCatchingTask {
-                withProgress {
-                    Timber.d("Refreshing deck list")
-                    val (deckDueTree, collectionHasNoCards) =
-                        withCol {
-                            Pair(sched.deckDueTree(), isEmpty)
-                        }
-                    onDecksLoaded(deckDueTree, collectionHasNoCards)
-
-                    /**
-                     * Checks the current scheduler version and prompts the upgrade dialog if using the legacy version.
-                     * Ensures the dialog is only shown once per collection load, even if [updateDeckList()] is called multiple times.
-                     */
-                    val currentSchedulerVersion = withCol { config.get("schedVer") as? Long ?: 1L }
-
-                    if (currentSchedulerVersion == 1L && schedulerUpgradeDialogShownForVersion != 1L) {
-                        schedulerUpgradeDialogShownForVersion = 1L
-                        promptUserToUpdateScheduler()
-                    } else {
-                        schedulerUpgradeDialogShownForVersion = currentSchedulerVersion
-                    }
-
-                    updateUndoMenuState()
-                }
-            }
-    }
-
-    private fun onDecksLoaded(
-        result: DeckNode,
-        collectionHasNoCards: Boolean,
-    ) {
-        Timber.i("Updating deck list UI")
-        hideProgressBar()
-        // Make sure the fragment is visible
-        if (fragmented) {
-            invalidateOptionsMenu()
-            studyoptionsFrame!!.visibility = if (collectionHasNoCards) View.GONE else View.VISIBLE
-        }
-        dueTree = result
-        launchCatchingTask { renderPage(collectionHasNoCards) }
-        // Update the mini statistics bar as well
         launchCatchingTask {
-            reviewSummaryTextView.text =
-                withCol {
-                    // Backend returns studiedToday() with newlines for HTML formatting,so we replace them with spaces.
-                    sched.studiedToday().replace("\n", " ")
-                }
-            val fabLinearLayout = findViewById<LinearLayout>(R.id.fabLinearLayout)
-            // Adjust bottom margin of fabLinearLayout based on reviewSummaryTextView height
-            reviewSummaryTextView.doOnLayout {
-                val layoutParams = fabLinearLayout.layoutParams as ViewGroup.MarginLayoutParams
-                layoutParams.setMargins(0, 0, 0, reviewSummaryTextView.height / 2)
-                fabLinearLayout.layoutParams = layoutParams
-            }
-        }
-        Timber.d("Startup - Deck List UI Completed")
-    }
-
-    private suspend fun renderPage(collectionIsEmpty: Boolean) {
-        val tree = dueTree
-        if (tree == null) {
-            // mDueTree may be set back to null when the activity restart.
-            // We may need to recompute it.
-            Timber.d("renderPage: recomputing dueTree")
-            updateDeckList()
-            return
-        }
-
-        // Check if default deck is the only available and there are no cards
-        val isEmpty = tree.children.size == 1 && tree.children[0].did == 1L && collectionIsEmpty
-        // Hide the background when there are no cards to improve text readability.
-        val backgroundView = findViewById<ImageView>(R.id.background)
-        backgroundView.visibility = if (isEmpty) View.GONE else View.VISIBLE
-        if (animationDisabled()) {
-            deckPickerContent.visibility = if (isEmpty) View.GONE else View.VISIBLE
-            noDecksPlaceholder.visibility = if (isEmpty) View.VISIBLE else View.GONE
-        } else {
-            val translation =
-                TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP,
-                    8f,
-                    resources.displayMetrics,
-                )
-            val decksListShown = deckPickerContent.isVisible
-            val placeholderShown = noDecksPlaceholder.isVisible
-            if (isEmpty) {
-                if (decksListShown) {
-                    fadeOut(deckPickerContent, shortAnimDuration, translation)
-                }
-                if (!placeholderShown) {
-                    fadeIn(noDecksPlaceholder, shortAnimDuration, translation).startDelay =
-                        if (decksListShown) {
-                            shortAnimDuration * 2.toLong()
-                        } else {
-                            0.toLong()
-                        }
-                }
-            } else {
-                if (!decksListShown) {
-                    fadeIn(deckPickerContent, shortAnimDuration, translation).startDelay =
-                        if (placeholderShown) {
-                            shortAnimDuration * 2.toLong()
-                        } else {
-                            0.toLong()
-                        }
-                }
-                if (placeholderShown) {
-                    fadeOut(noDecksPlaceholder, shortAnimDuration, translation)
-                }
-            }
-        }
-        val currentFilter = toolbarSearchView?.query
-
-        if (isEmpty) {
-            supportActionBar?.subtitle = null
-            if (toolbarSearchView != null) {
-                deckListAdapter.submit(
-                    data = emptyList(),
-                    hasSubDecks = false,
-                )
-            }
-            Timber.d("Not rendering deck list as there are no cards")
-            // We're done here
-            return
-        }
-        val currentDeckId = withCol { decks.current().getLong("id") }
-        deckListAdapter.submit(
-            data = tree.filterAndFlattenDisplay(currentFilter, currentDeckId),
-            hasSubDecks = tree.children.any { it.children.any() },
-        )
-
-        // Set the "x due" subtitle
-        runCatchingKotlin {
-            val dueCount = tree.newCount + tree.revCount + tree.lrnCount
-            supportActionBar?.apply {
-                subtitle = if (dueCount == 0) null else resources.getQuantityString(R.plurals.widget_cards_due, dueCount, dueCount)
-                val toolbar = findViewById<Toolbar>(R.id.toolbar)
-                TooltipCompat.setTooltipText(toolbar, toolbar.subtitle)
-            }
-        }.onFailure {
-            Timber.w(it, "Failed to set the due count as the subtitle in the toolbar")
-        }
-        val current = withCol { decks.current().id }
-        if (viewModel.focusedDeck != current) {
-            scrollDecklistToDeck(current)
-            viewModel.focusedDeck = current
+            withProgress { viewModel.updateDeckList().join() }
         }
     }
 
-    /**
-     * Get the [DeckNode] identified by [did] from [DeckAdapter].
-     */
-    private fun DeckPicker.getNodeByDid(did: DeckId): DeckNode = deckListAdapter.currentList[findDeckPosition(did)].deckNode
-
-    fun exportDeck(did: DeckId) {
-        ExportDialogFragment.newInstance(did).show(supportFragmentManager, "exportOptions")
-    }
-
-    private fun createIcon(
-        context: Context,
-        did: DeckId,
-    ) {
+    private fun createIcon(shortcutData: ShortcutData) {
         // This code should not be reachable with lower versions
         val shortcut =
             ShortcutInfoCompat
-                .Builder(this, did.toString())
+                .Builder(this, shortcutData.deckId.toString())
                 .setIntent(
-                    intentToReviewDeckFromShorcuts(context, did),
-                ).setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-                .setShortLabel(Decks.basename(getColUnsafe.decks.name(did)))
-                .setLongLabel(getColUnsafe.decks.name(did))
+                    intentToReviewDeckFromShortcuts(this, shortcutData.deckId),
+                ).setIcon(IconCompat.createWithResource(this, R.mipmap.ic_launcher))
+                .setShortLabel(shortcutData.shortLabel)
+                .setLongLabel(shortcutData.longLabel)
                 .build()
         try {
+            // success does not mean the user selected 'create', only that the feature is supported
             val success = ShortcutManagerCompat.requestPinShortcut(this, shortcut, null)
+            Timber.i("Create shortcut for deck %d. Request displayed: %b", shortcutData.deckId, success)
 
             // User report: "success" is true even if Vivo does not have permission
             if (AdaptionUtil.isVivo) {
                 showThemedToast(this, getString(R.string.create_shortcut_error_vivo), false)
+            }
+            // #18601: MIUI gates shortcut creation behind Settings - Privacy Protection -
+            // Other permissions - AnkiDroid - Home screen shortcuts [add shortcuts to Home screen]
+            // TODO: Determine the result of 'success'
+            if (AdaptionUtil.isMiui) {
+                showThemedToast(this, getString(R.string.create_shortcut_error_miui, getString(R.string.app_name)), false)
             }
             if (!success) {
                 showThemedToast(this, getString(R.string.create_shortcut_failed), false)
@@ -2408,26 +2086,30 @@ open class DeckPicker :
 
     /** Disables the shortcut of the deck and the children belonging to it.*/
     @NeedsTest("ensure collapsed decks are also deleted")
-    private fun disableDeckAndChildrenShortcuts(did: DeckId) {
-        // Get the DeckId and all child DeckIds
-        val deckTreeDids = dueTree?.find(did)?.map { it.did.toString() } ?: listOf()
+    private fun disableDeckAndChildrenShortcuts(deckTreeDids: List<String>) {
         val errorMessage: CharSequence = getString(R.string.deck_shortcut_doesnt_exist)
-        ShortcutManagerCompat.disableShortcuts(this, deckTreeDids, errorMessage)
+        ShortcutUtils.disableShortcuts(this, deckTreeDids, errorMessage)
     }
 
     fun renameDeckDialog(did: DeckId) {
-        val currentName = getColUnsafe.decks.name(did)
-        val createDeckDialog = CreateDeckDialog(this@DeckPicker, R.string.rename_deck, CreateDeckDialog.DeckDialogType.RENAME_DECK, null)
-        createDeckDialog.deckName = currentName
-        createDeckDialog.onNewDeckCreated = {
-            dismissAllDialogFragments()
-            deckListAdapter.notifyDataSetChanged()
-            updateDeckList()
-            if (fragmented) {
-                loadStudyOptionsFragment(false)
+        launchCatchingTask {
+            val currentName = withCol { decks.name(did) }
+            val createDeckDialog =
+                CreateDeckDialog(
+                    context = this@DeckPicker,
+                    title = TR.sentenceCase.renameDeck,
+                    deckDialogType = CreateDeckDialog.DeckDialogType.RENAME_DECK,
+                    parentId = null,
+                )
+            createDeckDialog.deckName = currentName
+            createDeckDialog.onNewDeckCreated = {
+                dismissAllDialogFragments()
+                deckListAdapter.notifyDataSetChanged()
+                updateDeckList()
+                tryShowStudyOptionsPanel()
             }
+            createDeckDialog.showDialog()
         }
-        createDeckDialog.showDialog()
     }
 
     /**
@@ -2436,7 +2118,13 @@ open class DeckPicker :
      * @see CreateDeckDialog
      */
     fun showCreateDeckDialog() {
-        val createDeckDialog = CreateDeckDialog(this@DeckPicker, R.string.new_deck, CreateDeckDialog.DeckDialogType.DECK, null)
+        val createDeckDialog =
+            CreateDeckDialog(
+                context = this@DeckPicker,
+                title = TR.sentenceCase.createDeck,
+                deckDialogType = CreateDeckDialog.DeckDialogType.DECK,
+                parentId = null,
+            )
         createDeckDialog.onNewDeckCreated = {
             updateDeckList()
             invalidateOptionsMenu()
@@ -2459,14 +2147,10 @@ open class DeckPicker :
     fun rebuildFiltered(did: DeckId) {
         launchCatchingTask {
             withProgress(resources.getString(R.string.rebuild_filtered_deck)) {
-                withCol {
-                    Timber.d("rebuildFiltered: doInBackground - RebuildCram")
-                    decks.select(did)
-                    sched.rebuildDyn(decks.selected())
-                }
+                viewModel.rebuildFilteredDeck(did).join()
             }
             updateDeckList()
-            if (fragmented) loadStudyOptionsFragment(false)
+            tryShowStudyOptionsPanel()
         }
     }
 
@@ -2485,25 +2169,26 @@ open class DeckPicker :
         }
     }
 
-    override fun onRequireDeckListUpdate() {
-        updateDeckList()
-    }
-
     private fun openReviewer() {
+        Timber.i("Opening Reviewer")
         val intent = Reviewer.getIntent(this)
         reviewLauncher.launch(intent)
     }
 
     private fun createSubDeckDialog(did: DeckId) {
-        val createDeckDialog = CreateDeckDialog(this@DeckPicker, R.string.create_subdeck, CreateDeckDialog.DeckDialogType.SUB_DECK, did)
+        val createDeckDialog =
+            CreateDeckDialog(
+                context = this@DeckPicker,
+                title = getString(R.string.create_subdeck),
+                deckDialogType = CreateDeckDialog.DeckDialogType.SUB_DECK,
+                parentId = did,
+            )
         createDeckDialog.onNewDeckCreated = {
             // a deck was created
             dismissAllDialogFragments()
             deckListAdapter.notifyDataSetChanged()
             updateDeckList()
-            if (fragmented) {
-                loadStudyOptionsFragment(false)
-            }
+            tryShowStudyOptionsPanel()
             invalidateOptionsMenu()
         }
         createDeckDialog.showDialog()
@@ -2520,7 +2205,7 @@ open class DeckPicker :
     /**
      * Check if at least one deck is being displayed.
      */
-    fun hasAtLeastOneDeckBeingDisplayed(): Boolean = deckListAdapter.itemCount > 0 && recyclerViewLayoutManager.getChildAt(0) != null
+    fun hasAtLeastOneDeckBeingDisplayed(): Boolean = deckListAdapter.itemCount > 0 && decksLayoutManager.getChildAt(0) != null
 
     private enum class DeckSelectionType {
         /** Show study options if fragmented, otherwise, review  */
@@ -2543,14 +2228,14 @@ open class DeckPicker :
                     shortcut("/", R.string.deck_conf_cram_search),
                     shortcut("S", Translations::decksStudyDeck),
                     shortcut("T", R.string.open_statistics),
-                    shortcut("C", R.string.check_db),
-                    shortcut("D", R.string.new_deck),
+                    shortcut("C") { this.sentenceCase.checkDatabase },
+                    shortcut("D") { sentenceCase.createDeck },
                     shortcut("F", R.string.new_dynamic_deck),
-                    if (fragmented) shortcut("DEL", R.string.contextmenu_deckpicker_delete_deck) else null,
+                    if (fragmented) shortcut("DEL") { this.sentenceCase.deleteDeck } else null,
                     if (fragmented) shortcut("Shift+DEL", R.string.delete_deck_without_confirmation) else null,
-                    if (fragmented) shortcut("R", R.string.rename_deck) else null,
+                    if (fragmented) shortcut("R") { this.sentenceCase.renameDeck } else null,
                     shortcut("P", R.string.open_settings),
-                    shortcut("M", R.string.check_media),
+                    shortcut("M") { this.sentenceCase.checkMediaAction },
                     shortcut("Ctrl+E", R.string.export_collection),
                     shortcut("Ctrl+Shift+I", R.string.menu_import),
                     shortcut("Ctrl+Shift+N", R.string.model_browser_label),
@@ -2563,8 +2248,6 @@ open class DeckPicker :
          * Result codes from other activities
          */
         const val RESULT_MEDIA_EJECTED = 202
-        const val RESULT_DB_ERROR = 203
-        const val UPGRADE_VERSION_KEY = "lastUpgradeVersion"
 
         /**
          * If passed into the intent, the user should have been logged in and DeckPicker
@@ -2580,48 +2263,36 @@ open class DeckPicker :
         @VisibleForTesting
         const val REQUEST_STORAGE_PERMISSION = 0
 
-        // For automatic syncing
-        // 10 minutes in milliseconds..
-        private const val AUTOMATIC_SYNC_MINIMAL_INTERVAL_IN_MINUTES: Long = 10
+        /**
+         * Minimum delay between automatic syncs.
+         *
+         * Skips the automatic sync if this time has not elapsed.
+         */
+        private val AUTOMATIC_SYNC_MINIMAL_INTERVAL: Duration = 10.minutes
         private const val SWIPE_TO_SYNC_TRIGGER_DISTANCE = 400
 
         private const val PREF_DECK_PICKER_PANE_WEIGHT = "deckPickerPaneWeight"
         private const val PREF_STUDY_OPTIONS_PANE_WEIGHT = "studyOptionsPaneWeight"
 
-        // Animation utility methods used by renderPage() method
-        fun fadeIn(
-            view: View?,
-            duration: Int,
-            translation: Float = 0f,
-            startAction: Runnable? = Runnable { view!!.visibility = View.VISIBLE },
-        ): ViewPropertyAnimator {
-            view!!.alpha = 0f
-            view.translationY = translation
-            return view
-                .animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(duration.toLong())
-                .withStartAction(startAction)
+        /**
+         * Builds an intent for [DeckPicker]
+         */
+        fun getIntent(
+            context: Context,
+            autoSync: Boolean = false,
+        ) = Intent(context, DeckPicker::class.java).apply {
+            if (autoSync) {
+                putExtra(INTENT_SYNC_FROM_LOGIN, true)
+            }
         }
+    }
 
-        fun fadeOut(
-            view: View?,
-            duration: Int,
-            translation: Float = 0f,
-            endAction: Runnable? =
-                Runnable {
-                    view!!.visibility = View.GONE
-                },
-        ): ViewPropertyAnimator {
-            view!!.alpha = 1f
-            view.translationY = 0f
-            return view
-                .animate()
-                .alpha(0f)
-                .translationY(translation)
-                .setDuration(duration.toLong())
-                .withEndAction(endAction)
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        this.intent = intent
+        if (intent.hasExtra(INTENT_SYNC_FROM_LOGIN)) {
+            Timber.i("Sync requested from Login")
+            this.syncOnResume = true
         }
     }
 
@@ -2629,8 +2300,8 @@ open class DeckPicker :
         changes: OpChanges,
         handler: Any?,
     ) {
+        lifecycleScope.launch { viewModel.refreshMenuState() }
         if (changes.studyQueues && handler !== this && handler !== viewModel) {
-            invalidateOptionsMenu()
             if (!activityPaused) {
                 // No need to update while the activity is paused, because `onResume` calls `refreshState` that calls `updateDeckList`.
                 updateDeckList()
@@ -2649,22 +2320,6 @@ open class DeckPicker :
         }
     }
 
-    override fun onMediaSyncCompleted(data: SyncCompletion) {
-        Timber.i("Media sync completed. Success: %b", data.isSuccess)
-    }
-
-    /**
-     * Returns if the deck and its subdecks are all empty.
-     *
-     * @param did The id of a deck with no pending cards to review
-     */
-    private suspend fun isDeckAndSubdeckEmpty(did: DeckId): Boolean {
-        val node = getNodeByDid(did)
-        return withCol {
-            node.all { decks.isEmpty(it.did) }
-        }
-    }
-
     override fun getApkgFileImportResultLauncher(): ActivityResultLauncher<Intent> = apkgFileImportResultLauncher
 
     override fun getCsvFileImportResultLauncher(): ActivityResultLauncher<Intent> = csvImportResultLauncher
@@ -2676,21 +2331,6 @@ open class DeckPicker :
  * configured a moment later when the coroutine runs. To work around this,
  * the current state is stored in the deck picker so that we can redraw the
  * menu immediately. */
-data class OptionsMenuState(
-    val searchIcon: Boolean,
-    /** If undo is available, a string describing the action. */
-    val undoLabel: String?,
-    val syncIcon: SyncIconState,
-    val undoAvailable: Boolean,
-    val isColEmpty: Boolean,
-)
-
-enum class SyncIconState {
-    Normal,
-    PendingChanges,
-    OneWay,
-    NotLoggedIn,
-}
 
 class CollectionLoadingErrorDialog :
     DialogHandlerMessage(
@@ -2705,67 +2345,5 @@ class CollectionLoadingErrorDialog :
     override fun toMessage() = emptyMessage(this.what)
 }
 
-class OneWaySyncDialog(
-    val message: String?,
-) : DialogHandlerMessage(
-        which = WhichDialogHandler.MSG_SHOW_ONE_WAY_SYNC_DIALOG,
-        analyticName = "OneWaySyncDialog",
-    ) {
-    override fun handleAsyncMessage(activity: AnkiActivity) {
-        // Confirmation dialog for one-way sync
-        val dialog = ConfirmationDialog()
-        val confirm =
-            Runnable {
-                // Bypass the check once the user confirms
-                CollectionManager.getColUnsafe().modSchemaNoCheck()
-            }
-        dialog.setConfirm(confirm)
-        dialog.setArgs(message)
-        activity.showDialogFragment(dialog)
-    }
-
-    override fun toMessage(): Message =
-        Message.obtain().apply {
-            what = this@OneWaySyncDialog.what
-            data = bundleOf("message" to message)
-        }
-
-    companion object {
-        fun fromMessage(message: Message): DialogHandlerMessage = OneWaySyncDialog(message.data.getString("message"))
-    }
-}
-
-// This is used to re-show the dialog immediately on activity recreation
-private suspend fun <T> Activity.withImmediatelyShownProgress(
-    @StringRes messageId: Int,
-    block: suspend () -> T,
-) = withProgressDialog(context = this, onCancel = null, delayMillis = 0L) { dialog ->
-    @Suppress("DEPRECATION") // ProgressDialog
-    dialog.setMessage(getString(messageId))
-    block()
-}
-
-/**
- * [launchCatchingTask], showing a one-way sync dialog: [R.string.full_sync_confirmation]
- */
-private fun AnkiActivity.launchCatchingRequiringOneWaySync(block: suspend () -> Unit) =
-    launchCatchingTask {
-        try {
-            block()
-        } catch (e: ConfirmModSchemaException) {
-            e.log()
-
-            // .also is used to ensure the activity is used as context
-            val confirmModSchemaDialog =
-                ConfirmationDialog().also { dialog ->
-                    dialog.setArgs(message = getString(R.string.full_sync_confirmation))
-                    dialog.setConfirm {
-                        launchCatchingTask {
-                            withCol { modSchemaNoCheck() }
-                            block()
-                        }
-                    }
-                }
-            showDialogFragment(confirmModSchemaDialog)
-        }
-    }
+val ActivityHomescreenBinding.studyoptionsFrame: FragmentContainerView?
+    get() = studyoptionsFragment

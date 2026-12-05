@@ -1,16 +1,5 @@
-/*
- *  This program is free software; you can redistribute it and/or modify it under
- *  the terms of the GNU General Public License as published by the Free Software
- *  Foundation; either version 3 of the License, or (at your option) any later
- *  version.
- *
- *  This program is distributed in the hope that it will be useful, but WITHOUT ANY
- *  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- *  PARTICULAR PURPOSE. See the GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License along with
- *  this program.  If not, see <http://www.gnu.org/licenses/>.
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 package com.ichi2.anki
 
 import androidx.core.content.edit
@@ -21,7 +10,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.common.preferences.sharedPrefs
 import com.ichi2.anki.tests.InstrumentedTest
 import com.ichi2.anki.tests.checkWithTimeout
 import com.ichi2.anki.tests.libanki.RetryRule
@@ -31,7 +20,7 @@ import com.ichi2.anki.testutil.closeGetStartedScreenIfExists
 import com.ichi2.anki.testutil.grantPermissions
 import com.ichi2.anki.testutil.notificationPermission
 import com.ichi2.anki.testutil.reviewDeckWithName
-import com.ichi2.libanki.Collection
+import com.ichi2.anki.utils.ext.cardStateCustomizer
 import com.ichi2.testutils.common.Flaky
 import com.ichi2.testutils.common.OS
 import org.hamcrest.MatcherAssert.assertThat
@@ -71,7 +60,7 @@ class ReviewerFragmentTest : InstrumentedTest() {
             """
         val note = addNoteUsingBasicNoteType("foo", "bar")
         val card = note.firstCard(col)
-        val deck = col.decks.get(note.notetype.did)!!
+        val deck = col.decks.getLegacy(note.notetype.did)!!
         card.moveToReviewQueue()
         col.backend.updateCards(
             listOf(
@@ -125,7 +114,7 @@ class ReviewerFragmentTest : InstrumentedTest() {
     }
 
     private fun clickShowAnswer() {
-        onView(withId(R.id.show_answer)).perform(click())
+        onView(withId(R.id.show_answer_button)).perform(click())
     }
 
     private fun ensureAnswerButtonsAreDisplayed() {
@@ -149,9 +138,3 @@ class ReviewerFragmentTest : InstrumentedTest() {
         }
     }
 }
-
-private var Collection.cardStateCustomizer: String?
-    get() = config.get("cardStateCustomizer")
-    set(value) {
-        config.set("cardStateCustomizer", value)
-    }

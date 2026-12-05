@@ -6,43 +6,22 @@
  ~    Instructions for this are available here: https://github.com/ankidroid/Anki-Android/wiki/Translating-AnkiDroid. 
  ~    You may also find the documentation on contributing to Anki useful: https://github.com/ankidroid/Anki-Android/wiki/Contributing   
  ~ 
- ~ Copyright (c) 2009 Andrew <andrewdubya@gmail> 
- ~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com> 
- ~ Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com> 
- ~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com> 
- ~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com> 
- ~ This program is free software; you can redistribute it and/or modify it under 
- ~ the terms of the GNU General Public License as published by the Free Software 
- ~ Foundation; either version 3 of the License, or (at your option) any later 
- ~ version. 
- ~ 
- ~ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
- ~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A 
- ~ PARTICULAR PURPOSE. See the GNU General Public License for more details. 
- ~ 
- ~ You should have received a copy of the GNU General Public License along with 
- ~ this program.  If not, see <http://www.gnu.org/licenses/>. 
+ ~ SPDX-License-Identifier: GPL-3.0-or-later
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
  -->
  
 <!--
-~ Copyright (c) 2009 Andrew <andrewdubya@gmail>
-~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
-~ Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
-~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
-~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
-~
-~ This program is free software; you can redistribute it and/or modify it under
-~ the terms of the GNU General Public License as published by the Free Software
-~ Foundation; either version 3 of the License, or (at your option) any later
-~ version.
-~
-~ This program is distributed in the hope that it will be useful, but WITHOUT ANY
-~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-~ PARTICULAR PURPOSE. See the GNU General Public License for more details.
-~
-~ You should have received a copy of the GNU General Public License along with
-~ this program.  If not, see <http://www.gnu.org/licenses/>.
--->
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
+  -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- generic strings -->
     <string name="disabled">禁用</string>
@@ -81,7 +60,7 @@
     <string name="button_size" maxLength="41">「显示答案」按钮大小</string>
     <string name="card_browser_font_size" maxLength="41">卡片浏览器字体缩放</string>
     <string name="card_browser_hide_media" maxLength="41">在卡牌浏览器中显示文件名</string>
-    <string name="card_browser_hide_media_summary">在卡牌浏览器问题/回答字段中显示媒体文件名</string>
+    <string name="card_browser_hide_media_summary">在卡牌浏览器问题/回答字段中显示音频文件名</string>
     <string name="col_path" maxLength="41">AnkiDroid 路径</string>
     <string name="fullscreen_review" maxLength="41">全屏显示</string>
     <string name="full_screen_off">关闭</string>
@@ -115,6 +94,9 @@
     <string name="gestures_corner_tap_middle_center" maxLength="41">触摸正中处</string>
     <string name="gestures_corner_tap_bottom_left" maxLength="41">触摸左下方</string>
     <string name="gestures_corner_tap_bottom_right" maxLength="41">触摸右下方</string>
+    <string name="gestures_two_finger_tap" maxLength="41">双指轻触</string>
+    <string name="gestures_three_finger_tap" maxLength="41">三指轻触</string>
+    <string name="gestures_four_finger_tap" maxLength="41">四指轻触</string>
     <string name="gestures_shake" maxLength="41">摇动设备</string>
     <string name="card_browser_enable_external_context_menu" maxLength="41">“%s” 菜单</string>
     <string name="card_browser_enable_external_context_menu_summary">全局启用 “%s” 上下文菜单</string>
@@ -125,7 +107,6 @@
     <string name="tts_summ">当缺少音频文件时，自动朗读问题与答案</string>
     <!-- Sync -->
     <string name="sync_fetch_missing_media" maxLength="41">同步时获取媒体文件</string>
-    <string name="sync_account" maxLength="41">AnkiWeb 帐户</string>
     <string name="sync_account_summ_logged_out">未登录</string>
     <string name="automatic_sync_choice" maxLength="41">自动同步</string>
     <string name="automatic_sync_choice_summ">若距离上次同步已超过10分钟，启动或退出应用时将自动同步。</string>
@@ -153,14 +134,12 @@
     <string name="select_locale_title">选择语言</string>
     <string name="software_render" maxLength="41">禁用卡牌硬件渲染</string>
     <string name="software_render_summ">硬件渲染速度较快，但可能有问题，特别是在 Android 8/8.1。如果您看不到部分卡片复习用户界面，请尝试此设置。</string>
-    <string name="safe_display" maxLength="41">安全显示模式</string>
-    <string name="safe_display_summ">禁用所有动画并使用更安全的方法绘制卡牌。使用墨水屏（E-ink）的设备可能需要此功能。</string>
     <string name="disable_extended_text_ui" maxLength="41">禁用单字段编辑模式</string>
     <!--See: multimedia_editor_popup_cloze. We can\'t use format strings as this is auto-generated-->
     <string name="disable_extended_text_ui_summ">旋转至横屏时允许上下文菜单中选择「创建填空题」。</string>
     <string name="vertical_centering" maxLength="41">居中对齐</string>
     <string name="vertical_centering_summ">垂直居中卡片内容</string>
-    <string name="pref_double_tap_time_interval" maxLength="41">双击时间间隔（毫秒）</string>
+    <string name="pref_double_tap_time_interval" maxLength="41">两次轻按时间间隔</string>
     <string name="pref_double_tap_time_interval_summary">若未达到设定的时间间隔，系统将忽略对答案按钮的第二次点击，以避免误触或连点操作。</string>
     <string name="pref_show_answer_long_press_time" maxLength="41">“显示回答”长按时间</string>
     <string name="pref_show_answer_long_press_time_summary">显示回答按钮生效前的最短按压时间。</string>
@@ -168,6 +147,8 @@
     <string name="show_estimates_summ">在答案按钮上方显示下次复习的时间</string>
     <string name="show_large_answer_buttons" maxLength="41">增加答题按钮大小</string>
     <string name="show_large_answer_buttons_summ">以两行显示回答按钮</string>
+    <string name="remove_animations" maxLength="41">删除动画</string>
+    <string name="remove_animations_summary">如因系统设置删除动画则同样启用</string>
     <string name="show_top_bar" maxLength="41">显示顶部栏</string>
     <string name="show_top_bar_summary">在顶部栏显示卡牌计数、回答计时器、标记和记号</string>
     <string name="show_progress" maxLength="41">显示剩余数量</string>
@@ -202,13 +183,11 @@
     <string name="pref_cat_reviewer" maxLength="41">学习界面</string>
     <string name="show_deck_title" maxLength="41">显示牌组标题</string>
     <string name="accessibility" maxLength="41">无障碍功能</string>
-    <!-- Paste clipboard image as png option -->
-    <string name="paste_as_png" maxLength="41">将剪贴板图像粘贴为 PNG</string>
     <string name="exit_via_double_tap_back" maxLength="41">按两次返回键返回/退出</string>
     <string name="exit_via_double_tap_back_summ">防止误触退出学习界面</string>
     <!-- Allow all files in media imports -->
     <string name="media_import_allow_all_files" maxLength="41">导入所有媒体文件</string>
-    <string name="media_import_allow_all_files_summ">假如系统不识别媒体文件</string>
+    <string name="media_import_allow_all_files_summ">如果 Android 系统无法识别媒体文件</string>
     <!-- Custom sync server settings -->
     <string name="custom_sync_server_title" maxLength="41">自定义同步服务器</string>
     <string name="custom_sync_server_summary_none_of_the_two_servers_used" comment="This summary is shown when neither of the two custom sync servers are used,         which is the default.">未使用</string>
@@ -217,7 +196,7 @@
         如果未设置，将使用默认AnkiWeb服务器。
         <a href="%s">了解更多</a>
         ]]></string>
-    <string name="custom_sync_server_base_url_title" maxLength="41">同步地址</string>
+    <string name="custom_sync_server_base_url_title" maxLength="41">同步 URL</string>
     <string name="custom_sync_certificate_title" maxLength="41">自定义根证书 (PEM)</string>
     <!-- Key Bindings -->
     <string name="keyboard">键盘</string>
@@ -228,21 +207,16 @@
     <string name="navigation" maxLength="41">导航</string>
     <string name="media" maxLength="41">多媒体</string>
     <string name="misc" maxLength="41">杂项</string>
+    <!-- Review reminders -->
+    <string name="add_reminder" comment="Label for the add reminder button in the screen for adding and editing review reminders">添加提醒</string>
+    <string name="add_review_reminder" comment="Title of the screen for creating a new review reminder">添加复习提醒</string>
+    <string name="edit_review_reminder" comment="Title of the screen for editing an existing review reminder">编辑复习提醒</string>
+    <string name="you_have_no_review_reminders" comment="Text that appears in the review reminder editing screen when there are no reminders set">您没有复习提醒</string>
     <!-- studyoptions -->
     <string name="studyoptions_limit_select_tags">选择标签</string>
     <!-- Deck configurations -->
     <string name="deck_conf_general" maxLength="41" comment="Label of the submenu for the general options of new deck">常规</string>
-    <string name="deck_conf_reminders" maxLength="41">提醒</string>
-    <string name="deck_conf_cram_filter" maxLength="41">筛选器</string>
     <string name="deck_conf_cram_search" maxLength="41" comment="Label of a text field that contains a search query.">搜索</string>
-    <string name="deck_conf_cram_limit" maxLength="41">限制至</string>
-    <string name="deck_conf_cram_order" maxLength="41">卡片选择标准</string>
-    <string name="deck_conf_cram_reschedule" maxLength="41" comment="Title of the box labelled by deck_conf_cram_reschedule_summ">重新安排学习进度</string>
-    <string name="deck_conf_cram_reschedule_summ">按当前牌组的回答重排卡牌</string>
-    <string name="deck_conf_cram_filter_2_check">启用第二筛选器</string>
-    <string name="deck_conf_cram_steps_summ" maxLength="41">自定义学习间隔</string>
-    <string name="deck_conf_cram_preview_delays" maxLength="41">预览延迟</string>
-    <string name="deck_conf_cram_preview_delays_summ">延迟时间以秒为单位。0返回卡牌到原始牌组。</string>
     <!-- analytics options -->
     <string name="analytics_dialog_title">帮助改进 AnkiDroid！</string>
     <string name="analytics_title" maxLength="41">分享软件使用情况</string>
@@ -278,6 +252,10 @@
     <string name="user_action_8" maxLength="28">用户动作 8</string>
     <string name="user_action_9" maxLength="28">用户动作 9</string>
     <string name="toggle_auto_advance" maxLength="28">切换自动前进</string>
+    <string name="enable_auto_advance" maxLength="28">Enable auto advance</string>
+    <string name="disable_auto_advance" maxLength="28">Disable auto advance</string>
+    <string name="enable_voice_recording" maxLength="28">Enable voice recording</string>
+    <string name="disable_voice_recording" maxLength="28">Disable voice recording</string>
     <!-- Select card side -->
     <string name="card_side_selection_title">选择卡片正/反面</string>
     <string name="card_side_question">问题</string>
@@ -364,7 +342,7 @@
     <string name="hide_system_bars_navigation_bar" comment="Setting option to hide the system navigation bar (the bottom one that can go back, to home, etc)">导航栏</string>
     <string name="hide_system_bars_all_bars" comment="Setting option to hide all the system bars">全部</string>
     <string name="ignore_display_cutout" maxLength="41">忽略显示屏刘海</string>
-    <string name="hide_answer_buttons" maxLength="41">隐藏回答按钮</string>
+    <string name="show_answer_buttons" maxLength="41">显示回答按钮</string>
     <string name="hide_hard_and_easy" maxLength="41">隐藏“困难”和“简单”按钮</string>
     <string name="reviewer_frame_style" maxLength="41">框架样式</string>
     <string name="reviewer_frame_style_card" maxLength="41" comment="Style name of the \'Card\' card frame of the Study Screen">卡片</string>
@@ -374,10 +352,14 @@
     <string name="reviewer_toolbar_none" maxLength="41" comment="Setting to remove the toolbar from the study screen">无</string>
     <string name="toolbar" maxLength="41">工具栏</string>
     <string name="toolbar_actions" maxLength="41">工具栏操作</string>
-    <string name="toolbar_position" maxLength="41">工具栏位置:</string>
+    <string name="toolbar_position" maxLength="28">工具栏位置:</string>
     <string name="new_study_screen" maxLength="41">新学习屏</string>
     <string name="new_study_screen_summ"><![CDATA[完善了新学习屏，它会取代当前的学习屏。旧屏幕的一些功能已经更改或删除。请报告任何<a href="%1$s">反馈</a>或<a href="%2$s">故障</a>。]]></string>
-    <string name="show_answer_feedback" maxLength="41">Show answer feedback</string>
+    <string name="show_answer_feedback" maxLength="41">显示回答反馈</string>
+    <string name="screen" maxLength="41">屏幕</string>
+    <string name="only_answer" maxLength="41" comment="Configuration of the \'Answer\' commands to only answer the card">仅回答</string>
+    <string name="flip_and_answer" maxLength="41" comment="Configuration of the \'Answer\' commands to answer the card if on the answer side, and flip it if on the question side">翻转和回答</string>
     <!--Keyboard shortcuts dialog-->
     <string name="open_settings" comment="Description of the shortcut that opens the app settings">打开设置</string>
+    <string name="related_settings_title" comment="Title of the section for related settings">相关设置</string>
 </resources>

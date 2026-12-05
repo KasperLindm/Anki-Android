@@ -6,43 +6,22 @@
  ~    Instructions for this are available here: https://github.com/ankidroid/Anki-Android/wiki/Translating-AnkiDroid. 
  ~    You may also find the documentation on contributing to Anki useful: https://github.com/ankidroid/Anki-Android/wiki/Contributing   
  ~ 
- ~ Copyright (c) 2009 Andrew <andrewdubya@gmail> 
- ~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com> 
- ~ Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com> 
- ~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com> 
- ~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com> 
- ~ This program is free software; you can redistribute it and/or modify it under 
- ~ the terms of the GNU General Public License as published by the Free Software 
- ~ Foundation; either version 3 of the License, or (at your option) any later 
- ~ version. 
- ~ 
- ~ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
- ~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A 
- ~ PARTICULAR PURPOSE. See the GNU General Public License for more details. 
- ~ 
- ~ You should have received a copy of the GNU General Public License along with 
- ~ this program.  If not, see <http://www.gnu.org/licenses/>. 
+ ~ SPDX-License-Identifier: GPL-3.0-or-later
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
  -->
  
 <!--
-~ Copyright (c) 2009 Andrew <andrewdubya@gmail>
-~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
-~ Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
-~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
-~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
-~
-~ This program is free software; you can redistribute it and/or modify it under
-~ the terms of the GNU General Public License as published by the Free Software
-~ Foundation; either version 3 of the License, or (at your option) any later
-~ version.
-~
-~ This program is distributed in the hope that it will be useful, but WITHOUT ANY
-~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-~ PARTICULAR PURPOSE. See the GNU General Public License for more details.
-~
-~ You should have received a copy of the GNU General Public License along with
-~ this program.  If not, see <http://www.gnu.org/licenses/>.
--->
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
+  -->
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- generic strings -->
     <string name="disabled">डिसेबल केले</string>
@@ -82,7 +61,7 @@
     <string name="button_size" maxLength="41">उत्तर बटणाचा आकार</string>
     <string name="card_browser_font_size" maxLength="41">कार्ड ब्राउझर फॉन्ट स्केलिंग</string>
     <string name="card_browser_hide_media" maxLength="41">कार्ड ब्राउझरमध्ये फाइलनावे प्रदर्शित करा</string>
-    <string name="card_browser_hide_media_summary">कार्ड ब्राउझर प्रश्न / उत्तर फील्डमध्ये मीडिया फाइलनावे प्रदर्शित करा</string>
+    <string name="card_browser_hide_media_summary">Display audio filenames in the card browser question/answer fields</string>
     <string name="col_path" maxLength="41">AnkiDroid निर्देशिका</string>
     <string name="fullscreen_review" maxLength="41">पूर्णस्क्रीन मोड</string>
     <string name="full_screen_off">बंद</string>
@@ -116,6 +95,9 @@
     <string name="gestures_corner_tap_middle_center" maxLength="41">मध्यभागी मध्यभागी स्पर्श करा</string>
     <string name="gestures_corner_tap_bottom_left" maxLength="41">डावीकडे तळाशी स्पर्श करा</string>
     <string name="gestures_corner_tap_bottom_right" maxLength="41">उजवीकडे तळाशी स्पर्श करा</string>
+    <string name="gestures_two_finger_tap" maxLength="41">Two-finger tap</string>
+    <string name="gestures_three_finger_tap" maxLength="41">Three-finger tap</string>
+    <string name="gestures_four_finger_tap" maxLength="41">Four-finger tap</string>
     <string name="gestures_shake" maxLength="41">शेक डिव्हाइस</string>
     <string name="card_browser_enable_external_context_menu" maxLength="41">‘%s’ मेनू</string>
     <string name="card_browser_enable_external_context_menu_summary">जागतिक स्तरावर ‘%s’ संदर्भ मेनू सक्षम करते</string>
@@ -126,7 +108,6 @@
     <string name="tts_summ">कोणतीही ध्वनी फाइल समाविष्ट नसल्यास प्रश्न आणि उत्तर वाचते</string>
     <!-- Sync -->
     <string name="sync_fetch_missing_media" maxLength="41">सिंक करण्यासाठी मीडिया आणा</string>
-    <string name="sync_account" maxLength="41">अंकीवेब खाते</string>
     <string name="sync_account_summ_logged_out">लॉग इन नाही</string>
     <string name="automatic_sync_choice" maxLength="41">स्वयंचलित सिंक्रोनाइझेशन</string>
     <string name="automatic_sync_choice_summ">शेवटचे सिंक १० पेक्षा जास्त असल्यास ॲप स्टार्ट/बाहेर पडल्यावर आपोआप सिंक करा</string>
@@ -154,14 +135,12 @@
     <string name="select_locale_title">भाषा निवडा</string>
     <string name="software_render" maxLength="41">कार्ड हार्डवेअर प्रस्तुत अक्षम करा</string>
     <string name="software_render_summ">हार्डवेअर प्रस्तुत करणे वेगवान आहे परंतु विशेषत: Android 8 / 8.1 वर समस्या असू शकतात. आपण कार्ड पुनरावलोकन वापरकर्ता इंटरफेसचे काही भाग पाहू शकत नसल्यास, हे सेटिंग वापरून पहा.</string>
-    <string name="safe_display" maxLength="41">सुरक्षित प्रदर्शन मोड</string>
-    <string name="safe_display_summ">सर्व अ‍ॅनिमेशन अक्षम करा आणि कार्ड रेखांकनासाठी सुरक्षित पद्धत वापरा. ई-शाई उपकरणांना याची आवश्यकता असू शकते.</string>
     <string name="disable_extended_text_ui" maxLength="41">एकल-फील्ड संपादन मोड अक्षम करा</string>
     <!--See: multimedia_editor_popup_cloze. We can\'t use format strings as this is auto-generated-->
     <string name="disable_extended_text_ui_summ">लँडस्केप मोडमध्ये असताना \'क्लोझ हटविणे\' संदर्भ मेनूला अनुमती देते.</string>
     <string name="vertical_centering" maxLength="41">मध्यभागी संरेखित करा</string>
     <string name="vertical_centering_summ">कार्डेची सामग्री अनुलंब मध्यभागी ठेवा</string>
-    <string name="pref_double_tap_time_interval" maxLength="41">दोनदा टॅप वेळ अंतराल (मिलिसेकंद)</string>
+    <string name="pref_double_tap_time_interval" maxLength="41">दोनदा टॅप वेळ अंतराल</string>
     <string name="pref_double_tap_time_interval_summary">A second tap of the answer buttons will be ignored if this time has not elapsed. This prevents accidental double taps</string>
     <string name="pref_show_answer_long_press_time" maxLength="41">उत्तर दर्शविण्यासाठी दीर्घकाळ दाबा</string>
     <string name="pref_show_answer_long_press_time_summary">बटण स्पर्श नोंदणी करण्यापूर्वी किमान दाबा वेळ उत्तर दर्शवा.</string>
@@ -169,6 +148,8 @@
     <string name="show_estimates_summ">उत्तर बटणावर पुढील पुनरावलोकन वेळ दर्शवा</string>
     <string name="show_large_answer_buttons" maxLength="41">मोठी उत्तर बटणे दाखवा</string>
     <string name="show_large_answer_buttons_summ">Show answer button in 2 rows</string>
+    <string name="remove_animations" maxLength="41">Remove animations</string>
+    <string name="remove_animations_summary">Also enabled if animations are removed on the system settings</string>
     <string name="show_top_bar" maxLength="41">शीर्ष बार दर्शवा</string>
     <string name="show_top_bar_summary">Show card counts, answer timer, flag and mark in top bar</string>
     <string name="show_progress" maxLength="41">उर्वरित दर्शवा</string>
@@ -204,8 +185,6 @@
     <string name="pref_cat_reviewer" maxLength="41">Study Screen</string>
     <string name="show_deck_title" maxLength="41">डेक शीर्षक दर्शवा</string>
     <string name="accessibility" maxLength="41">प्रवेशयोग्यता</string>
-    <!-- Paste clipboard image as png option -->
-    <string name="paste_as_png" maxLength="41">क्लिपबोर्ड प्रतिमा PNG म्हणून पेस्ट करा</string>
     <string name="exit_via_double_tap_back" maxLength="41">परत जाण्यासाठी/बाहेर पडण्यासाठी दोनदा परत दाबा</string>
     <string name="exit_via_double_tap_back_summ">To avoid accidentally leaving the study screen or the app</string>
     <!-- Allow all files in media imports -->
@@ -218,7 +197,7 @@
         सिंक्रोनाइझेशनसाठी तुम्ही तुमचा स्वतःचा सर्व्हर वापरू शकता.
         सेट न केल्यास, त्याऐवजी डीफॉल्ट AnkiWeb सर्व्हर वापरला जाईल.
         <a href="%s">अधिक जाणून घ्या</a>]]></string>
-    <string name="custom_sync_server_base_url_title" maxLength="41">url समक्रमित करा</string>
+    <string name="custom_sync_server_base_url_title" maxLength="41">Sync URL</string>
     <string name="custom_sync_certificate_title" maxLength="41">कस्टम रूट प्रमाणपत्र (PEM)</string>
     <!-- Key Bindings -->
     <string name="keyboard">कीबोर्ड</string>
@@ -229,21 +208,16 @@
     <string name="navigation" maxLength="41">नेव्हिगेशन</string>
     <string name="media" maxLength="41">मीडिया</string>
     <string name="misc" maxLength="41">Misc</string>
+    <!-- Review reminders -->
+    <string name="add_reminder" comment="Label for the add reminder button in the screen for adding and editing review reminders">Add reminder</string>
+    <string name="add_review_reminder" comment="Title of the screen for creating a new review reminder">Add review reminder</string>
+    <string name="edit_review_reminder" comment="Title of the screen for editing an existing review reminder">Edit review reminder</string>
+    <string name="you_have_no_review_reminders" comment="Text that appears in the review reminder editing screen when there are no reminders set">You have no review reminders</string>
     <!-- studyoptions -->
     <string name="studyoptions_limit_select_tags">टॅग निवडा</string>
     <!-- Deck configurations -->
     <string name="deck_conf_general" maxLength="41" comment="Label of the submenu for the general options of new deck">सामान्य</string>
-    <string name="deck_conf_reminders" maxLength="41">स्मरणपत्रे</string>
-    <string name="deck_conf_cram_filter" maxLength="41">फिल्टर करा</string>
     <string name="deck_conf_cram_search" maxLength="41" comment="Label of a text field that contains a search query.">शोधा</string>
-    <string name="deck_conf_cram_limit" maxLength="41">मर्यादित</string>
-    <string name="deck_conf_cram_order" maxLength="41">Cards selected by</string>
-    <string name="deck_conf_cram_reschedule" maxLength="41" comment="Title of the box labelled by deck_conf_cram_reschedule_summ">रीशेड्यूल</string>
-    <string name="deck_conf_cram_reschedule_summ">या डेकमधील माझ्या उत्तरावर आधारित कार्ड रीशेड्यूल करा</string>
-    <string name="deck_conf_cram_filter_2_check">दुसरा फिल्टर सक्षम करा</string>
-    <string name="deck_conf_cram_steps_summ" maxLength="41">सानुकूल चरण परिभाषित करा</string>
-    <string name="deck_conf_cram_preview_delays" maxLength="41">पूर्वावलोकन विलंब</string>
-    <string name="deck_conf_cram_preview_delays_summ">विलंब काही सेकंद आहे. 0 कार्ड मूळ डेकवर परत करते.</string>
     <!-- analytics options -->
     <string name="analytics_dialog_title">AnkiDroid अधिक चांगले करण्यात मदत करा!</string>
     <string name="analytics_title" maxLength="41">वैशिष्ट्याचा वापर सामायिक करा</string>
@@ -253,7 +227,7 @@
     <string name="type_in_answer_focus" maxLength="41">लक्ष द्या ‘उत्तर टाइप करा’</string>
     <string name="type_in_answer_focus_summ">Automatically focus the ‘type in answer’ field in the study screen</string>
     <!-- About -->
-    <string name="open_changelog">चेंजलॉग उघडा</string>
+    <string name="open_changelog">Open changelog</string>
     <string name="pref_cat_about_title" maxLength="41">बद्दल</string>
     <string name="contributors_title">योगदानकर्ते</string>
     <string name="about_contributors_description"><![CDATA[हे आमचे उत्कृष्ट <a href=\"%1$s\">योगदानकर्ते</a> आहेत. तुम्ही प्रोग्रामिंग, भाषांतर, देणगी आणि <a href=\"%2$s\">अधिक</a> करून देखील AnkiDroid ला मदत करू शकता!]]></string>
@@ -279,6 +253,10 @@
     <string name="user_action_8" maxLength="28">वापरकर्ता क्रिया 8</string>
     <string name="user_action_9" maxLength="28">वापरकर्ता क्रिया 9</string>
     <string name="toggle_auto_advance" maxLength="28">Toggle auto advance</string>
+    <string name="enable_auto_advance" maxLength="28">Enable auto advance</string>
+    <string name="disable_auto_advance" maxLength="28">Disable auto advance</string>
+    <string name="enable_voice_recording" maxLength="28">Enable voice recording</string>
+    <string name="disable_voice_recording" maxLength="28">Disable voice recording</string>
     <!-- Select card side -->
     <string name="card_side_selection_title">कार्डची बाजू निवडा</string>
     <string name="card_side_question">प्रश्न</string>
@@ -365,7 +343,7 @@
     <string name="hide_system_bars_navigation_bar" comment="Setting option to hide the system navigation bar (the bottom one that can go back, to home, etc)">नेव्हिगेशन बार</string>
     <string name="hide_system_bars_all_bars" comment="Setting option to hide all the system bars">सर्व</string>
     <string name="ignore_display_cutout" maxLength="41">डिस्प्ले कटआउटकडे दुर्लक्ष करा</string>
-    <string name="hide_answer_buttons" maxLength="41">उत्तर बटणे लपवा</string>
+    <string name="show_answer_buttons" maxLength="41">Show answer buttons</string>
     <string name="hide_hard_and_easy" maxLength="41">Hide ‘Hard’ and ‘Easy’ buttons</string>
     <string name="reviewer_frame_style" maxLength="41">Frame style</string>
     <string name="reviewer_frame_style_card" maxLength="41" comment="Style name of the \'Card\' card frame of the Study Screen">Card</string>
@@ -375,10 +353,14 @@
     <string name="reviewer_toolbar_none" maxLength="41" comment="Setting to remove the toolbar from the study screen">None</string>
     <string name="toolbar" maxLength="41">Toolbar</string>
     <string name="toolbar_actions" maxLength="41">Toolbar actions</string>
-    <string name="toolbar_position" maxLength="41">Toolbar position</string>
+    <string name="toolbar_position" maxLength="28">Toolbar position</string>
     <string name="new_study_screen" maxLength="41">New study screen</string>
     <string name="new_study_screen_summ"><![CDATA[Improved study screen that will succeed the current one. Some features of the old screen have been changed or removed. Please report any <a href="%1$s">feedback</a> or <a href="%2$s">bugs</a>.]]></string>
     <string name="show_answer_feedback" maxLength="41">Show answer feedback</string>
+    <string name="screen" maxLength="41">Screen</string>
+    <string name="only_answer" maxLength="41" comment="Configuration of the \'Answer\' commands to only answer the card">Only answer</string>
+    <string name="flip_and_answer" maxLength="41" comment="Configuration of the \'Answer\' commands to answer the card if on the answer side, and flip it if on the question side">Flip and answer</string>
     <!--Keyboard shortcuts dialog-->
     <string name="open_settings" comment="Description of the shortcut that opens the app settings">Open settings</string>
+    <string name="related_settings_title" comment="Title of the section for related settings">Related settings</string>
 </resources>

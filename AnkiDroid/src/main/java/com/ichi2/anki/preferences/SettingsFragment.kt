@@ -17,38 +17,40 @@ package com.ichi2.anki.preferences
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import androidx.annotation.VisibleForTesting
 import androidx.annotation.XmlRes
-import androidx.core.os.bundleOf
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceManager
 import androidx.preference.PreferenceManager.OnPreferenceTreeClickListener
+import com.ichi2.anki.analytics.AnalyticsConstants
 import com.ichi2.anki.analytics.UsageAnalytics
+import com.ichi2.anki.databinding.FragmentSettingsBinding
 import com.ichi2.preferences.DialogFragmentProvider
+import dev.androidbroadcast.vbpd.viewBinding
 import timber.log.Timber
-import java.lang.NumberFormatException
 
 abstract class SettingsFragment :
     PreferenceFragmentCompat(),
     OnPreferenceTreeClickListener,
     SharedPreferences.OnSharedPreferenceChangeListener,
-    TitleProvider,
     PreferenceXmlSource {
     /** @return The XML file which defines the preferences displayed by this PreferenceFragment
      */
     @get:XmlRes
     abstract override val preferenceResource: Int
 
-    override val title: CharSequence
-        get() = preferenceManager?.preferenceScreen?.title ?: ""
+    protected val binding by viewBinding(FragmentSettingsBinding::bind)
 
     abstract fun initSubscreen()
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
         UsageAnalytics.sendAnalyticsEvent(
-            category = UsageAnalytics.Category.SETTING,
-            action = UsageAnalytics.Actions.TAPPED_SETTING,
+            category = AnalyticsConstants.Category.SETTING,
+            action = AnalyticsConstants.Actions.TAPPED_SETTING,
             label = preference.key,
         )
         return super.onPreferenceTreeClick(preference)
@@ -64,11 +66,34 @@ abstract class SettingsFragment :
         if (key != null) {
             val valueToReport = getPreferenceReportableValue(sharedPreferences.get(key))
             UsageAnalytics.sendAnalyticsEvent(
-                category = UsageAnalytics.Category.SETTING,
-                action = UsageAnalytics.Actions.CHANGED_SETTING,
+                category = AnalyticsConstants.Category.SETTING,
+                action = AnalyticsConstants.Actions.CHANGED_SETTING,
                 value = valueToReport,
                 label = key,
             )
+        }
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?,
+    ): View =
+        FragmentSettingsBinding
+            .inflate(inflater, container, false)
+            .apply {
+                listContainer.addView(super.onCreateView(inflater, container, savedInstanceState))
+            }.root
+
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+        val title = preferenceManager?.preferenceScreen?.title ?: ""
+        binding.toolbar.apply {
+            setTitle(title)
+            setNavigationOnClickListener { requireActivity().onBackPressedDispatcher.onBackPressed() }
         }
     }
 
@@ -92,7 +117,7 @@ abstract class SettingsFragment :
             (preference as? DialogFragmentProvider)?.makeDialogFragment()
                 ?: return super.onDisplayPreferenceDialog(preference)
         Timber.d("displaying custom preference: ${dialogFragment::class.simpleName}")
-        dialogFragment.arguments = bundleOf(PREF_DIALOG_KEY to preference.key)
+        dialogFragment.arguments = Bundle().apply { putString(PREF_DIALOG_KEY, preference.key) }
         dialogFragment.setTargetFragment(this, 0)
         dialogFragment.show(parentFragmentManager, "androidx.preference.PreferenceFragment.DIALOG")
     }

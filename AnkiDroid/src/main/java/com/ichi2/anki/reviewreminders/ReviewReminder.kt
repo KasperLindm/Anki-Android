@@ -16,27 +16,28 @@
 
 package com.ichi2.anki.reviewreminders
 
+import android.content.Context
 import android.os.Parcelable
+import android.text.format.DateFormat
 import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.common.time.TimeManager
+import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.libanki.EpochMilliseconds
 import com.ichi2.anki.settings.Prefs
-import com.ichi2.libanki.DeckId
 import kotlinx.parcelize.IgnoredOnParcel
 import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 import timber.log.Timber
-import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Locale
-import kotlin.time.Duration
+import java.util.Calendar
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 @JvmInline
 @Serializable
+@Parcelize
 value class ReviewReminderId(
-    val id: Int,
-) {
+    val value: Int,
+) : Parcelable {
     companion object {
         /**
          * Get and return the next free reminder ID which can be associated with a new review reminder.
@@ -46,7 +47,7 @@ value class ReviewReminderId(
         fun getAndIncrementNextFreeReminderId(): ReviewReminderId {
             val nextFreeId = Prefs.reviewReminderNextFreeId
             Prefs.reviewReminderNextFreeId = nextFreeId + 1
-            Timber.d("Generated next free review reminder ID: $nextFreeId")
+            Timber.d("Generated next free review reminder ID: %s", nextFreeId)
             return ReviewReminderId(nextFreeId)
         }
     }
@@ -56,66 +57,40 @@ value class ReviewReminderId(
  * The time of day at which reminders will send a notification.
  */
 @Serializable
+@Parcelize
 data class ReviewReminderTime(
     val hour: Int,
     val minute: Int,
-) {
+) : Parcelable {
     init {
         require(hour in 0..23) { "Hour must be between 0 and 23" }
         require(minute in 0..59) { "Minute must be between 0 and 59" }
     }
 
-    override fun toString(): String =
-        LocalTime
-            .of(hour, minute)
-            .format(
-                DateTimeFormatter
-                    .ofLocalizedTime(FormatStyle.SHORT)
-                    .withLocale(Locale.getDefault()),
-            )
-
-    fun toSecondsFromMidnight(): Long = (hour.hours + minute.minutes).inWholeSeconds
-}
-
-/**
- * Types of snooze behaviour that can be present on notifications sent by review reminders.
- * If a reminder is snoozed repeatedly until it overlaps with another notification from the reminder firing the next day,
- * the snoozing instance of the reminder from the previous day will be cancelled.
- */
-@Serializable
-sealed class ReviewReminderSnoozeAmount {
     /**
-     * The snooze button will never appear on notifications set by this review reminder.
+     * Formats the time as a string in the user's locale and 12/24-hour preference.
      */
-    @Serializable
-    data object Disabled : ReviewReminderSnoozeAmount()
-
-    /**
-     * The snooze button will always be available on notifications sent by this review reminder.
-     */
-    @Serializable
-    data class Infinite(
-        val interval: Duration,
-    ) : ReviewReminderSnoozeAmount() {
-        init {
-            require(interval >= 1.minutes) { "Snooze time interval must be >= 1 minute" }
-            require(interval < 24.hours) { "Snooze time interval must be < 24 hours" }
-        }
+    fun toFormattedString(context: Context): String {
+        val calendarInstance =
+            TimeManager.time.calendar().apply {
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+            }
+        return DateFormat.getTimeFormat(context).format(calendarInstance.time)
     }
 
-    /**
-     * The snooze button can be pressed a maximum amount of times on notifications sent by this review reminder.
-     * After it has been pressed that many times, the button will no longer appear.
-     */
-    @Serializable
-    data class SetAmount(
-        val interval: Duration,
-        val maxSnoozes: Int,
-    ) : ReviewReminderSnoozeAmount() {
-        init {
-            require(interval >= 1.minutes) { "Snooze time interval must be >= 1 minute" }
-            require(interval < 24.hours) { "Snooze time interval must be < 24 hours" }
-            require(maxSnoozes >= 1) { "Max snoozes must be >= 1" }
+    fun toSecondsFromMidnight(): Long = (hour.hours + minute.minutes).inWholeSeconds
+
+    companion object {
+        /**
+         * Returns the current time as a [ReviewReminderTime].
+         * Used as the default displayed time when creating a review reminder.
+         */
+        fun getCurrentTime(): ReviewReminderTime {
+            val calendarInstance = TimeManager.time.calendar()
+            val currentHour = calendarInstance.get(Calendar.HOUR_OF_DAY)
+            val currentMinute = calendarInstance.get(Calendar.MINUTE)
+            return ReviewReminderTime(currentHour, currentMinute)
         }
     }
 }
@@ -125,9 +100,10 @@ sealed class ReviewReminderSnoozeAmount {
  */
 @JvmInline
 @Serializable
+@Parcelize
 value class ReviewReminderCardTriggerThreshold(
     val threshold: Int,
-) {
+) : Parcelable {
     init {
         require(threshold >= 0) { "Card trigger threshold must be >= 0" }
     }
@@ -135,11 +111,11 @@ value class ReviewReminderCardTriggerThreshold(
 
 /**
  * An indicator of whether a review reminders feature is associated with every deck in the user's
- * collection or if it is associated with a single deck. For example, the [ScheduleReminders] fragment
+ * collection or if it is associated with a single deck. For example, the [ScheduleRemindersFragment] fragment
  * can be triggered in either global or deck-specific editing mode. A [ReviewReminder] can be associated
  * with either all decks or a specific deck.
  *
- * This class is marked with @Parcelize so that it can be passed into [ScheduleReminders.getIntent].
+ * This class is marked with @Parcelize so that it can be passed into [ScheduleRemindersFragment.getIntent].
  * This class is marked with @Serializable so that it can be a field of [ReviewReminder]s, which are stored as JSON strings.
  */
 @Serializable
@@ -166,7 +142,13 @@ sealed class ReviewReminderScope : Parcelable {
          * Caches the resultant deck name to minimize calls to the collection.
          * Should not be called if [did] is no longer a valid deck ID. If [did] is invalid, this method will return "[no deck]".
          */
-        suspend fun getDeckName(): String = cachedDeckName ?: withCol { decks.name(did) }.also { cachedDeckName = it }
+        suspend fun getDeckName(): String {
+            cachedDeckName?.let { return it }
+            val retrievedDeckName = withCol { decks.name(did) }
+            Timber.d("Retrieved deck name for review reminder: %s", retrievedDeckName)
+            cachedDeckName = retrievedDeckName
+            return retrievedDeckName
+        }
     }
 }
 
@@ -186,34 +168,43 @@ sealed class ReviewReminderScope : Parcelable {
  * stored review reminders on user devices will no longer be able to be read, as decoding them to the new
  * [ReviewReminder] schema will cause a serialization exception.
  * You must specify a schema migration mapping for users who already have review reminders set on their devices
- * so that [ReviewRemindersDatabase.attemptSchemaMigration] can migrate their reminders to the new schema.
- * Use an [OldReviewReminderSchema] to store the old schema and to define a method for migrating to the new schema.
- * Your method will be called from [ScheduleReminders.catchDatabaseExceptions]. To inform [ScheduleReminders.catchDatabaseExceptions]
- * that some users may have review reminders in the form of your old schema, add your [OldReviewReminderSchema]
- * to [ScheduleReminders.oldReviewReminderSchemasForMigration]. We store a list of old schemas since there may be
- * multiple old schemas, and users do not always update their app from
- * version A -> B -> C but may sometimes jump from A -> C.
- * [ScheduleReminders.catchDatabaseExceptions] will attempt to migrate from all old schemas present in the list.
- *
- * TODO: add remaining fields planned for GSoC 2025.
+ * so that [ReviewRemindersDatabase.performSchemaMigration] can migrate their reminders to the new schema.
+ * Use a [ReviewReminderSchema] to store the old schema and to define a method for migrating to the new schema.
+ * Your method will be called from [ReviewRemindersDatabase.performSchemaMigration]. To inform [ReviewRemindersDatabase.performSchemaMigration]
+ * that some users may have review reminders in the form of your old schema, add your [ReviewReminderSchema]
+ * to [ReviewRemindersDatabase.oldReviewReminderSchemasForMigration] and update [ReviewRemindersDatabase.schemaVersion].
+ * [ReviewRemindersDatabase.oldReviewReminderSchemasForMigration] should contain a chain of versions, from 1 -> 2 -> 3 -> ...,
+ * and when a migration begins, it will happen step by step via the [ReviewReminderSchema.migrate] method, going from version 1 to version 2,
+ * from version 2 to version 3, and so on, until [ReviewRemindersDatabase.schemaVersion] is reached.
+ * Preferably, also add some unit tests to ensure your migration works properly on all user devices once your update is rolled out.
+ * See ReviewRemindersDatabaseTest for examples on how to do this.
  *
  * @param id Unique, auto-incremented ID of the review reminder.
  * @param time See [ReviewReminderTime].
- * @param snoozeAmount See [ReviewReminderSnoozeAmount].
  * @param cardTriggerThreshold See [ReviewReminderCardTriggerThreshold].
  * @param scope See [ReviewReminderScope].
  * @param enabled Whether the review reminder's notifications are active or disabled.
+ * @param profileID ID representing the profile which created this review reminder, as review reminders for
+ * multiple profiles might be active simultaneously.
+ * @param latestNotifTime The time at which this review reminder last attempted to fire a routine daily (non-snooze)
+ * notification, in epoch milliseconds, or the time at which it was created if no notification has ever been fired.
+ * See [shouldImmediatelyFire].
+ * @param onlyNotifyIfNoReviews If true, only notify the user if this scope has not been reviewed today yet.
  */
 @Serializable
+@Parcelize
 @ConsistentCopyVisibility
 data class ReviewReminder private constructor(
-    val id: ReviewReminderId,
+    override val id: ReviewReminderId,
     val time: ReviewReminderTime,
-    val snoozeAmount: ReviewReminderSnoozeAmount,
     val cardTriggerThreshold: ReviewReminderCardTriggerThreshold,
     val scope: ReviewReminderScope,
     var enabled: Boolean,
-) {
+    var latestNotifTime: EpochMilliseconds,
+    val profileID: String,
+    val onlyNotifyIfNoReviews: Boolean,
+) : Parcelable,
+    ReviewReminderSchema {
     companion object {
         /**
          * Create a new review reminder. This will allocate a new ID for the reminder.
@@ -222,17 +213,55 @@ data class ReviewReminder private constructor(
          */
         fun createReviewReminder(
             time: ReviewReminderTime,
-            snoozeAmount: ReviewReminderSnoozeAmount,
-            cardTriggerThreshold: ReviewReminderCardTriggerThreshold,
+            cardTriggerThreshold: ReviewReminderCardTriggerThreshold = ReviewReminderCardTriggerThreshold(0),
             scope: ReviewReminderScope = ReviewReminderScope.Global,
             enabled: Boolean = true,
+            profileID: String = "",
+            onlyNotifyIfNoReviews: Boolean = false,
         ) = ReviewReminder(
             id = ReviewReminderId.getAndIncrementNextFreeReminderId(),
             time,
-            snoozeAmount,
             cardTriggerThreshold,
             scope,
             enabled,
+            latestNotifTime = TimeManager.time.calendar().timeInMillis,
+            profileID,
+            onlyNotifyIfNoReviews,
         )
     }
+
+    /**
+     * Updates [latestNotifTime] to the current time.
+     * This should be called whenever this review reminder attempts to fire a routine daily (non-snooze) notification.
+     */
+    fun updateLatestNotifTime() {
+        latestNotifTime = TimeManager.time.calendar().timeInMillis
+    }
+
+    /**
+     * Checks if this review reminder has tried to fire a routine daily (non-snooze) notification in the time between
+     * its latest scheduled firing time and now. If not, this method returns true, indicating that a notification
+     * should be immediately fired for this review reminder.
+     */
+    fun shouldImmediatelyFire(): Boolean {
+        val (hour, minute) = this.time
+
+        val currentTimestamp = TimeManager.time.calendar()
+        val latestScheduledTimestamp = currentTimestamp.clone() as Calendar
+        latestScheduledTimestamp.apply {
+            set(Calendar.HOUR_OF_DAY, hour)
+            set(Calendar.MINUTE, minute)
+            set(Calendar.SECOND, 0)
+            if (after(currentTimestamp)) {
+                add(Calendar.DAY_OF_YEAR, -1)
+            }
+        }
+
+        return latestNotifTime < latestScheduledTimestamp.timeInMillis
+    }
+
+    /**
+     * This is the up-to-date schema, we cannot migrate to a newer version.
+     */
+    override fun migrate(): ReviewReminder = this
 }

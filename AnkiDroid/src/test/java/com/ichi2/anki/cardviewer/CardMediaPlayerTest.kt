@@ -22,10 +22,10 @@ import com.ichi2.anki.cardviewer.MediaErrorBehavior.CONTINUE_MEDIA
 import com.ichi2.anki.cardviewer.MediaErrorBehavior.RETRY_MEDIA
 import com.ichi2.anki.cardviewer.MediaErrorBehavior.STOP_MEDIA
 import com.ichi2.anki.cardviewer.SingleCardSide.BACK
-import com.ichi2.libanki.AvTag
-import com.ichi2.libanki.SoundOrVideoTag
-import com.ichi2.libanki.TemplateManager
-import com.ichi2.libanki.TtsPlayer
+import com.ichi2.anki.libanki.AvTag
+import com.ichi2.anki.libanki.SoundOrVideoTag
+import com.ichi2.anki.libanki.TemplateManager
+import com.ichi2.anki.libanki.TtsPlayer
 import com.ichi2.testutils.JvmTest
 import com.ichi2.testutils.TestException
 import io.mockk.coEvery
@@ -211,15 +211,18 @@ class CardMediaPlayerTest : JvmTest() {
     }
 
     private suspend fun CardMediaPlayer.playAllAndWait(side: SingleCardSide = SingleCardSide.FRONT) {
-        this.playAll(side)?.join()
+        this.playAllForSide(side.toCardSide())
+        playAvTagsJob?.join()
     }
 
     private suspend fun CardMediaPlayer.replayAllAndWait(side: SingleCardSide) {
-        this.replayAll(side)?.join()
+        this.replayAll(side)
+        playAvTagsJob?.join()
     }
 
     private suspend fun CardMediaPlayer.playOneAndWait(tag: AvTag) {
-        playOne(tag)?.join()
+        playOne(tag)
+        playAvTagsJob?.join()
     }
 
     suspend fun CardMediaPlayer.setup(

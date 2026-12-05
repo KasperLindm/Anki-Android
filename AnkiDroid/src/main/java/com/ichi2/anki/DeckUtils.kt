@@ -17,9 +17,9 @@
 package com.ichi2.anki
 
 import com.ichi2.anki.CollectionManager.withCol
-import com.ichi2.libanki.Collection
-import com.ichi2.libanki.Consts
-import com.ichi2.libanki.DeckId
+import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.Consts
+import com.ichi2.anki.libanki.DeckId
 
 /**
  * Checks if a given deck, including its subdecks if specified, is empty.
@@ -45,6 +45,17 @@ private fun Collection.isDeckEmpty(
  * @return `true` if the default deck is empty, otherwise `false`.
  */
 suspend fun isDefaultDeckEmpty(): Boolean = withCol { isDeckEmpty(Consts.DEFAULT_DECK_ID) }
+
+/**
+ * Checks if the deck with the specified ID is accessible to the user. For most decks, a deck is viewable
+ * and editable by the user simply if it exists. However, the default deck (ID=1) is always present in the collection
+ * but is hidden from the user when it is empty. Therefore, for the default deck, we check if it is empty.
+ */
+suspend fun canUserAccessDeck(did: DeckId): Boolean =
+    when (did) {
+        Consts.DEFAULT_DECK_ID -> !isDefaultDeckEmpty()
+        else -> withCol { decks.have(did) }
+    }
 
 /**
  * Returns whether the deck picker displays any deck.

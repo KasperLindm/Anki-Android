@@ -1,22 +1,9 @@
-/* **************************************************************************************
- * Copyright (c) 2011 Kostas Spyropoulos <inigo.aldana@gmail.com>                       *
- * Copyright (c) 2014 Bruno Romero de Azevedo <brunodea@inf.ufsm.br>                    *
- * Copyright (c) 2014–15 Roland Sieker <ospalh@gmail.com>                               *
- * Copyright (c) 2015 Timothy Rae <perceptualchaos2@gmail.com>                          *
- * Copyright (c) 2016 Mark Carter <mark@marcardar.com>                                  *
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+// SPDX-License-Identifier: GPL-3.0-or-later
+// SPDX-FileCopyrightText: Copyright (c) 2011 Kostas Spyropoulos <inigo.aldana@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2014 Bruno Romero de Azevedo <brunodea@inf.ufsm.br>
+// SPDX-FileCopyrightText: Copyright (c) 2014–15 Roland Sieker <ospalh@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2015 Timothy Rae <perceptualchaos2@gmail.com>
+// SPDX-FileCopyrightText: Copyright (c) 2016 Mark Carter <mark@marcardar.com>
 
 // TODO: implement own menu? http://www.codeproject.com/Articles/173121/Android-Menus-My-Way
 package com.ichi2.anki
@@ -29,7 +16,7 @@ import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.hardware.SensorManager
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -71,6 +58,7 @@ import androidx.annotation.IdRes
 import androidx.annotation.RequiresApi
 import androidx.annotation.VisibleForTesting
 import androidx.appcompat.app.AlertDialog
+import androidx.core.net.toFile
 import androidx.core.net.toUri
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -78,20 +66,26 @@ import androidx.core.view.children
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle.State.RESUMED
 import anki.collection.OpChanges
+import anki.scheduler.CardAnswer.Rating
 import com.drakeet.drawer.FullDraggableContainer
 import com.google.android.material.snackbar.Snackbar
-import com.ichi2.anim.ActivityTransitionAnimation
 import com.ichi2.anki.AbstractFlashcardViewer.Signal.Companion.toSignal
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.android.AnkiShakeDetector
 import com.ichi2.anki.android.back.exitViaDoubleTapBackCallback
+import com.ichi2.anki.backend.stripHTMLAndSpecialFields
 import com.ichi2.anki.cardviewer.AndroidCardRenderContext
 import com.ichi2.anki.cardviewer.AndroidCardRenderContext.Companion.createInstance
 import com.ichi2.anki.cardviewer.CardMediaPlayer
 import com.ichi2.anki.cardviewer.Gesture
 import com.ichi2.anki.cardviewer.GestureProcessor
 import com.ichi2.anki.cardviewer.JavascriptEvaluator
+import com.ichi2.anki.cardviewer.MediaErrorBehavior
+import com.ichi2.anki.cardviewer.MediaErrorBehavior.CONTINUE_MEDIA
+import com.ichi2.anki.cardviewer.MediaErrorBehavior.RETRY_MEDIA
 import com.ichi2.anki.cardviewer.MediaErrorHandler
+import com.ichi2.anki.cardviewer.MediaErrorListener
 import com.ichi2.anki.cardviewer.OnRenderProcessGoneDelegate
 import com.ichi2.anki.cardviewer.RenderedCard
 import com.ichi2.anki.cardviewer.SingleCardSide
@@ -102,19 +96,41 @@ import com.ichi2.anki.cardviewer.ViewerCommand
 import com.ichi2.anki.cardviewer.ViewerRefresh
 import com.ichi2.anki.cardviewer.handledGamepadKeyDown
 import com.ichi2.anki.cardviewer.handledGamepadKeyUp
+import com.ichi2.anki.common.android.animationDisabled
+import com.ichi2.anki.common.android.animationEnabled
 import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.common.preferences.sharedPrefs
+import com.ichi2.anki.common.ui.TransitionDirection
+import com.ichi2.anki.common.utils.HashUtil.hashSetInit
+import com.ichi2.anki.common.utils.android.HandlerUtils.newHandler
+import com.ichi2.anki.common.utils.android.getResFromAttr
+import com.ichi2.anki.common.utils.android.showThemedToast
+import com.ichi2.anki.compat.CompatHelper.Companion.resolveActivityCompat
+import com.ichi2.anki.compat.ResolveInfoFlagsCompat
+import com.ichi2.anki.dialogs.TtsPlaybackErrorDialog
 import com.ichi2.anki.dialogs.TtsVoicesDialogFragment
 import com.ichi2.anki.dialogs.tags.TagsDialog
 import com.ichi2.anki.dialogs.tags.TagsDialogFactory
 import com.ichi2.anki.dialogs.tags.TagsDialogListener
+import com.ichi2.anki.libanki.Card
+import com.ichi2.anki.libanki.CardId
+import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.libanki.Decks
+import com.ichi2.anki.libanki.SoundOrVideoTag
+import com.ichi2.anki.libanki.TTSTag
+import com.ichi2.anki.libanki.TtsPlayer
 import com.ichi2.anki.model.CardStateFilter
 import com.ichi2.anki.multimedia.getAvTag
 import com.ichi2.anki.noteeditor.NoteEditorLauncher
+import com.ichi2.anki.observability.ChangeManager
 import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.pages.AnkiServer
 import com.ichi2.anki.pages.CongratsPage
 import com.ichi2.anki.pages.PostRequestHandler
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.pages.PostRequestUri
+import com.ichi2.anki.preferences.AccessibilitySettingsFragment
+import com.ichi2.anki.preferences.PreferencesActivity
 import com.ichi2.anki.reviewer.AutomaticAnswer
 import com.ichi2.anki.reviewer.AutomaticAnswer.AutomaticallyAnswered
 import com.ichi2.anki.reviewer.AutomaticAnswerAction
@@ -130,29 +146,14 @@ import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
 import com.ichi2.anki.snackbar.SnackbarBuilder
 import com.ichi2.anki.snackbar.showSnackbar
-import com.ichi2.anki.ui.windows.reviewer.ReviewerFragment
+import com.ichi2.anki.ui.windows.reviewer.StudyScreenRepository
 import com.ichi2.anki.utils.OnlyOnce.Method.ANSWER_CARD
 import com.ichi2.anki.utils.OnlyOnce.preventSimultaneousExecutions
+import com.ichi2.anki.utils.ext.isTouchWithinBounds
 import com.ichi2.anki.utils.ext.showDialogFragment
-import com.ichi2.compat.CompatHelper.Companion.resolveActivityCompat
-import com.ichi2.compat.ResolveInfoFlagsCompat
-import com.ichi2.libanki.Card
-import com.ichi2.libanki.CardId
-import com.ichi2.libanki.ChangeManager
-import com.ichi2.libanki.Collection
-import com.ichi2.libanki.DeckId
-import com.ichi2.libanki.Decks
-import com.ichi2.libanki.SoundOrVideoTag
-import com.ichi2.libanki.TTSTag
-import com.ichi2.libanki.Utils
-import com.ichi2.libanki.sched.Ease
 import com.ichi2.themes.Themes
-import com.ichi2.themes.Themes.getResFromAttr
 import com.ichi2.ui.FixedEditText
-import com.ichi2.utils.HandlerUtils.newHandler
-import com.ichi2.utils.HashUtil.hashSetInit
 import com.ichi2.utils.Stopwatch
-import com.ichi2.utils.WebViewDebugging.initializeDebugging
 import com.ichi2.utils.message
 import com.ichi2.utils.negativeButton
 import com.ichi2.utils.positiveButton
@@ -244,7 +245,7 @@ abstract class AbstractFlashcardViewer :
     protected var topBarLayout: RelativeLayout? = null
     private var previousAnswerIndicator: PreviousAnswerIndicator? = null
 
-    private var currentEase: Ease? = null
+    private var currentEase: Rating? = null
     private var initialFlipCardHeight = 0
     private var buttonHeightSet = false
 
@@ -341,9 +342,6 @@ abstract class AbstractFlashcardViewer :
         private val callback: (result: ActivityResult, reloadRequired: Boolean) -> Unit = { _, _ -> },
     ) : ActivityResultCallback<ActivityResult> {
         override fun onActivityResult(result: ActivityResult) {
-            if (result.resultCode == DeckPicker.RESULT_DB_ERROR) {
-                closeReviewer(DeckPicker.RESULT_DB_ERROR)
-            }
             if (result.resultCode == DeckPicker.RESULT_MEDIA_EJECTED) {
                 finishNoStorageAvailable()
             }
@@ -352,7 +350,7 @@ abstract class AbstractFlashcardViewer :
                The card could have been rescheduled, the deck could have changed, or a change of
                note type could have lead to the card being deleted */
             val reloadRequired =
-                result.data?.getBooleanExtra(NoteEditor.RELOAD_REQUIRED_EXTRA_KEY, false) == true
+                result.data?.getBooleanExtra(NoteEditorFragment.RELOAD_REQUIRED_EXTRA_KEY, false) == true
             if (reloadRequired) {
                 performReload()
             }
@@ -414,22 +412,22 @@ abstract class AbstractFlashcardViewer :
                     when (view.id) {
                         R.id.flashcard_layout_ease1 -> {
                             Timber.i("AbstractFlashcardViewer:: Ease_1 pressed")
-                            answerCard(Ease.AGAIN)
+                            answerCard(Rating.AGAIN)
                         }
 
                         R.id.flashcard_layout_ease2 -> {
                             Timber.i("AbstractFlashcardViewer:: Ease_2 pressed")
-                            answerCard(Ease.HARD)
+                            answerCard(Rating.HARD)
                         }
 
                         R.id.flashcard_layout_ease3 -> {
                             Timber.i("AbstractFlashcardViewer:: Ease_3 pressed")
-                            answerCard(Ease.GOOD)
+                            answerCard(Rating.GOOD)
                         }
 
                         R.id.flashcard_layout_ease4 -> {
                             Timber.i("AbstractFlashcardViewer:: Ease_4 pressed")
-                            answerCard(Ease.EASY)
+                            answerCard(Rating.EASY)
                         }
 
                         else -> currentEase = null
@@ -551,12 +549,12 @@ abstract class AbstractFlashcardViewer :
 
         setContentView(getContentViewAttr(fullscreenMode))
 
-        val port = ReviewerFragment.getServerPort()
+        val port = StudyScreenRepository().getServerPort()
         server = AnkiServer(this, port).also { it.start() }
         // Make ACTION_PROCESS_TEXT for in-app searching possible on > Android 4.0
         delegate.isHandleNativeActionModesEnabled = true
-        val mainView = findViewById<View>(android.R.id.content)
-        initNavigationDrawer(mainView)
+
+        initNavigationDrawer()
         previousAnswerIndicator = PreviousAnswerIndicator(findViewById(R.id.chosen_answer))
         shortAnimDuration = resources.getInteger(android.R.integer.config_shortAnimTime)
         gestureDetectorImpl = LinkDetectingGestureDetector()
@@ -569,7 +567,7 @@ abstract class AbstractFlashcardViewer :
         super.setupBackPressedCallbacks()
     }
 
-    protected open fun getContentViewAttr(fullscreenMode: FullScreenMode): Int = R.layout.reviewer
+    protected open fun getContentViewAttr(fullscreenMode: FullScreenMode): Int = R.layout.activity_reviewer
 
     @get:VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
     val isFullscreen: Boolean
@@ -584,8 +582,7 @@ abstract class AbstractFlashcardViewer :
     // Finish initializing the activity after the collection has been correctly loaded
     public override fun onCollectionLoaded(col: Collection) {
         super.onCollectionLoaded(col)
-        val mediaDir = col.media.dir
-        cardMediaPlayer = CardMediaPlayer.newInstance(this, getMediaBaseUrl(mediaDir))
+        cardMediaPlayer = getCardMediaPlayerInstance(this)
         registerReceiver()
         restoreCollectionPreferences(col)
         initLayout()
@@ -602,7 +599,10 @@ abstract class AbstractFlashcardViewer :
         super.onPause()
         gestureDetectorImpl.stopShakeDetector()
         if (this::cardMediaPlayer.isInitialized) {
-            cardMediaPlayer.isEnabled = false
+            launchCatchingTask {
+                cardMediaPlayer.setEnabled(false)
+            }
+            ReadText.stopTts()
         }
         // Prevent loss of data in Cookies
         CookieManager.getInstance().flush()
@@ -612,7 +612,9 @@ abstract class AbstractFlashcardViewer :
         super.onResume()
         gestureDetectorImpl.startShakeDetector()
         if (this::cardMediaPlayer.isInitialized) {
-            cardMediaPlayer.isEnabled = true
+            launchCatchingTask {
+                cardMediaPlayer.setEnabled(true)
+            }
         }
         // Reset the activity title
         updateActionBar()
@@ -784,7 +786,7 @@ abstract class AbstractFlashcardViewer :
         }
         val animation = fromGesture.toAnimationTransition().invert()
         Timber.i("Launching 'edit card'")
-        val editCardIntent = NoteEditorLauncher.EditCard(currentCard!!.id, animation).toIntent(this)
+        val editCardIntent = NoteEditorLauncher.EditSelection(listOf(currentCard!!.id), animation).toIntent(this)
         editCurrentCardLauncher.launch(editCardIntent)
     }
 
@@ -797,7 +799,7 @@ abstract class AbstractFlashcardViewer :
                 text =
                     resources.getString(
                         R.string.delete_note_message,
-                        Utils.stripHTMLAndSpecialFields(currentCard!!.question(getColUnsafe, true)).trim(),
+                        stripHTMLAndSpecialFields(currentCard!!.question(getColUnsafe, true)).trim(),
                     ),
             )
             positiveButton(R.string.dialog_positive_delete) {
@@ -805,7 +807,7 @@ abstract class AbstractFlashcardViewer :
                     "AbstractFlashcardViewer:: OK button pressed to delete note %d",
                     currentCard!!.nid,
                 )
-                launchCatchingTask { cardMediaPlayer.stop() }
+                launchCatchingTask { stopCardMediaPlayer() }
                 deleteNoteWithoutConfirmation()
             }
             negativeButton(R.string.dialog_cancel)
@@ -819,7 +821,7 @@ abstract class AbstractFlashcardViewer :
             val noteCount =
                 withProgress {
                     undoableOp {
-                        removeNotes(cids = listOf(cardId))
+                        removeNotes(cardIds = listOf(cardId))
                     }.count
                 }
             val deletedMessage =
@@ -834,7 +836,7 @@ abstract class AbstractFlashcardViewer :
         }
     }
 
-    open fun answerCard(ease: Ease) =
+    open fun answerCard(rating: Rating) =
         preventSimultaneousExecutions(ANSWER_CARD) {
             launchCatchingTask {
                 if (inAnswer) {
@@ -846,26 +848,33 @@ abstract class AbstractFlashcardViewer :
                     return@launchCatchingTask
                 }
                 // Temporarily sets the answer indicator dots appearing below the toolbar
-                previousAnswerIndicator?.displayAnswerIndicator(ease)
-                cardMediaPlayer.stop()
-                currentEase = ease
+                previousAnswerIndicator?.displayAnswerIndicator(rating)
+                stopCardMediaPlayer()
+                currentEase = rating
 
-                answerCardInner(ease)
+                answerCardInner(rating)
                 updateCardAndRedraw()
             }
         }
 
-    open suspend fun answerCardInner(ease: Ease) {
+    open suspend fun answerCardInner(rating: Rating) {
         // Legacy tests assume they can call answerCard() even outside of Reviewer
         withCol {
-            sched.answerCard(currentCard!!, ease)
+            sched.answerCard(currentCard!!, rating)
         }
     }
 
     // Set the content view to the one provided and initialize accessors.
     protected open fun initLayout() {
         topBarLayout = findViewById(R.id.top_bar)
-        cardFrame = findViewById(R.id.flashcard)
+        cardFrame =
+            findViewById<FrameLayout>(R.id.flashcard).apply {
+                // Force the WebView's container onto its own GPU texture so it isn't dropped from
+                // composition when the overlapping Whiteboard sibling invalidates each touch frame.
+                // Without this, Samsung WebView (since a recent update) hides the card mid-stroke
+                // until the next full hierarchy invalidation. (#19364)
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            }
         cardFrameParent = cardFrame!!.parent as ViewGroup
         touchLayer =
             findViewById<FrameLayout>(R.id.touch_layer).apply { setOnTouchListener(gestureListener) }
@@ -876,28 +885,28 @@ abstract class AbstractFlashcardViewer :
         easeButtonsLayout = findViewById(R.id.ease_buttons)
         easeButton1 =
             EaseButton(
-                Ease.AGAIN,
+                Rating.AGAIN,
                 findViewById(R.id.flashcard_layout_ease1),
                 findViewById(R.id.ease1),
                 findViewById(R.id.nextTime1),
             ).apply { setListeners(easeHandler) }
         easeButton2 =
             EaseButton(
-                Ease.HARD,
+                Rating.HARD,
                 findViewById(R.id.flashcard_layout_ease2),
                 findViewById(R.id.ease2),
                 findViewById(R.id.nextTime2),
             ).apply { setListeners(easeHandler) }
         easeButton3 =
             EaseButton(
-                Ease.GOOD,
+                Rating.GOOD,
                 findViewById(R.id.flashcard_layout_ease3),
                 findViewById(R.id.ease3),
                 findViewById(R.id.nextTime3),
             ).apply { setListeners(easeHandler) }
         easeButton4 =
             EaseButton(
-                Ease.EASY,
+                Rating.EASY,
                 findViewById(R.id.flashcard_layout_ease4),
                 findViewById(R.id.ease4),
                 findViewById(R.id.nextTime4),
@@ -914,12 +923,21 @@ abstract class AbstractFlashcardViewer :
                 layout.setOnClickListener(flipCardListener)
             } else {
                 val handler = Handler(Looper.getMainLooper())
-                layout.setOnTouchListener { _, event ->
+                layout.setOnTouchListener { view, event ->
                     when (event.action) {
                         MotionEvent.ACTION_DOWN -> {
                             handler.postDelayed({
                                 flipCardListener.onClick(layout)
                             }, minimalClickSpeed.toLong())
+
+                            showMinimalClickHint()
+                            false
+                        }
+
+                        MotionEvent.ACTION_MOVE -> {
+                            if (!view.isTouchWithinBounds(event)) {
+                                handler.removeCallbacksAndMessages(null)
+                            }
                             false
                         }
 
@@ -1044,7 +1062,7 @@ abstract class AbstractFlashcardViewer :
     }
 
     /** If a card is displaying the question, flip it, otherwise answer it  */
-    internal open fun flipOrAnswerCard(cardOrdinal: Ease) {
+    internal open fun flipOrAnswerCard(cardOrdinal: Rating) {
         if (!displayAnswer) {
             displayCardAnswer()
             return
@@ -1054,6 +1072,7 @@ abstract class AbstractFlashcardViewer :
 
     // #5780 - Users could OOM the WebView Renderer. This triggers the same symptoms
     @VisibleForTesting
+    @Suppress("unused")
     fun crashWebViewRenderer() {
         loadUrlInViewer("chrome://crash")
     }
@@ -1206,8 +1225,7 @@ abstract class AbstractFlashcardViewer :
         doubleScrolling = preferences.getBoolean("double_scrolling", false)
         prefShowTopbar = preferences.getBoolean("showTopbar", true)
         largeAnswerButtons = preferences.getBoolean("showLargeAnswerButtons", false)
-        doubleTapTimeInterval =
-            preferences.getInt(DOUBLE_TAP_TIME_INTERVAL, DEFAULT_DOUBLE_TAP_TIME_INTERVAL)
+        doubleTapTimeInterval = Prefs.doubleTapInterval
         gesturesEnabled = preferences.getBoolean(GestureProcessor.PREF_KEY, false)
         if (gesturesEnabled) {
             gestureProcessor.init(preferences)
@@ -1246,7 +1264,6 @@ abstract class AbstractFlashcardViewer :
     protected open fun recreateWebView() {
         if (webView == null) {
             webView = createWebView()
-            initializeDebugging(this.sharedPrefs())
             cardFrame!!.addView(webView)
             gestureDetectorImpl.onWebViewCreated(webView!!)
         }
@@ -1421,7 +1438,7 @@ abstract class AbstractFlashcardViewer :
     }
 
     internal val isInNightMode: Boolean
-        get() = Themes.currentTheme.isNightMode
+        get() = Themes.isNightTheme
 
     private fun updateCard(content: RenderedCard) {
         Timber.d("updateCard()")
@@ -1447,7 +1464,7 @@ abstract class AbstractFlashcardViewer :
             Timber.w("media is not played as the activity is inactive")
             return
         }
-        if (!cardMediaPlayer.config.autoplay && !doMediaReplay) return
+        if (cardMediaPlayer.config?.autoplay != true && !doMediaReplay) return
         // Use TTS if TTS preference enabled and no other media source
         val useTTS = tts.enabled && !cardMediaPlayer.hasMedia(displayAnswer)
         // We need to play the media from the proper side of the card
@@ -1456,17 +1473,17 @@ abstract class AbstractFlashcardViewer :
                 val side = if (displayAnswer) SingleCardSide.BACK else SingleCardSide.FRONT
                 when (doMediaReplay) {
                     true -> cardMediaPlayer.replayAll(side)
-                    false -> cardMediaPlayer.playAll(side)
+                    false -> cardMediaPlayer.playAllForSide(side.toCardSide())
                 }
             }
             return
         }
 
-        val replayQuestion = cardMediaPlayer.config.replayQuestion
+        val replayQuestion = cardMediaPlayer.config?.replayQuestion == true
         // Text to speech is in effect here
         // If the question is displayed or if the question should be replayed, read the question
         if (ttsInitialized) {
-            if (!displayAnswer || doMediaReplay && replayQuestion) {
+            if (!displayAnswer || (doMediaReplay && replayQuestion)) {
                 readCardTts(SingleCardSide.FRONT)
             }
             if (displayAnswer) {
@@ -1479,7 +1496,7 @@ abstract class AbstractFlashcardViewer :
 
     @VisibleForTesting
     fun readCardTts(side: SingleCardSide) {
-        val tags = legacyGetTtsTags(getColUnsafe, currentCard!!, side, this)
+        val tags = legacyGetTtsTags(getColUnsafe, currentCard!!, side)
         tts.readCardText(getColUnsafe, tags, currentCard!!, side.toCardSide())
     }
 
@@ -1506,7 +1523,6 @@ abstract class AbstractFlashcardViewer :
         if (ttsInitialized) {
             tts.selectTts(
                 getColUnsafe,
-                this,
                 currentCard!!,
                 if (displayAnswer) CardSide.ANSWER else CardSide.QUESTION,
             )
@@ -1531,7 +1547,7 @@ abstract class AbstractFlashcardViewer :
         content: String,
     ) {
         if (card != null) {
-            card.settings.mediaPlaybackRequiresUserGesture = !cardMediaPlayer.config.autoplay
+            card.settings.mediaPlaybackRequiresUserGesture = cardMediaPlayer.config?.autoplay != true
             card.loadDataWithBaseURL(
                 server.baseUrl(),
                 content,
@@ -1564,7 +1580,7 @@ abstract class AbstractFlashcardViewer :
                     sched.buryCards(listOf(currentCard!!.id))
                 }
             }
-            cardMediaPlayer.stop()
+            stopCardMediaPlayer()
             showSnackbar(R.string.card_buried, Reviewer.ACTION_SNACKBAR_TIME)
         }
         return true
@@ -1578,7 +1594,7 @@ abstract class AbstractFlashcardViewer :
                     sched.suspendCards(listOf(currentCard!!.id))
                 }
             }
-            cardMediaPlayer.stop()
+            stopCardMediaPlayer()
             showSnackbar(TR.studyingCardSuspended(), Reviewer.ACTION_SNACKBAR_TIME)
         }
         return true
@@ -1595,7 +1611,7 @@ abstract class AbstractFlashcardViewer :
                 }
             val count = changed.count
             val noteSuspended = resources.getQuantityString(R.plurals.note_suspended, count, count)
-            cardMediaPlayer.stop()
+            stopCardMediaPlayer()
             showSnackbar(noteSuspended, Reviewer.ACTION_SNACKBAR_TIME)
         }
         return true
@@ -1610,10 +1626,15 @@ abstract class AbstractFlashcardViewer :
                         sched.buryNotes(listOf(currentCard!!.nid))
                     }
                 }
-            cardMediaPlayer.stop()
+            stopCardMediaPlayer()
             showSnackbar(TR.studyingCardsBuried(changed.count), Reviewer.ACTION_SNACKBAR_TIME)
         }
         return true
+    }
+
+    private suspend fun stopCardMediaPlayer() {
+        cardMediaPlayer.stop()
+        ReadText.stopTts()
     }
 
     override fun executeCommand(
@@ -1629,23 +1650,23 @@ abstract class AbstractFlashcardViewer :
                 true
             }
 
-            ViewerCommand.FLIP_OR_ANSWER_EASE1 -> {
-                flipOrAnswerCard(Ease.AGAIN)
+            ViewerCommand.ANSWER_AGAIN -> {
+                flipOrAnswerCard(Rating.AGAIN)
                 true
             }
 
-            ViewerCommand.FLIP_OR_ANSWER_EASE2 -> {
-                flipOrAnswerCard(Ease.HARD)
+            ViewerCommand.ANSWER_HARD -> {
+                flipOrAnswerCard(Rating.HARD)
                 true
             }
 
-            ViewerCommand.FLIP_OR_ANSWER_EASE3 -> {
-                flipOrAnswerCard(Ease.GOOD)
+            ViewerCommand.ANSWER_GOOD -> {
+                flipOrAnswerCard(Rating.GOOD)
                 true
             }
 
-            ViewerCommand.FLIP_OR_ANSWER_EASE4 -> {
-                flipOrAnswerCard(Ease.EASY)
+            ViewerCommand.ANSWER_EASY -> {
+                flipOrAnswerCard(Rating.EASY)
                 true
             }
 
@@ -1748,6 +1769,7 @@ abstract class AbstractFlashcardViewer :
             ViewerCommand.TOGGLE_FLAG_PURPLE,
             ViewerCommand.UNSET_FLAG,
             ViewerCommand.CARD_INFO,
+            ViewerCommand.PREVIOUS_CARD_INFO,
             ViewerCommand.ADD_NOTE,
             ViewerCommand.RESCHEDULE_NOTE,
             ViewerCommand.TOGGLE_AUTO_ADVANCE,
@@ -1798,9 +1820,11 @@ abstract class AbstractFlashcardViewer :
     }
 
     override val baseSnackbarBuilder: SnackbarBuilder = {
-        // Configure the snackbar to avoid the bottom answer buttons
+        // Configure the snackbar to avoid the bottom answer buttons.
+        // The answer buttons are animated to GONE in fullscreen mode (see Reviewer.hideViewWithAnimation),
+        // so check visibility to avoid anchoring the snackbar to a hidden view (#20946).
         if (answerButtonsPosition == "bottom") {
-            anchorView = findViewById(R.id.answer_options_layout)
+            anchorView = findViewById<View>(R.id.answer_options_layout)?.takeIf { it.isVisible }
         }
     }
 
@@ -1819,13 +1843,39 @@ abstract class AbstractFlashcardViewer :
         }
     }
 
-    protected open fun performClickWithVisualFeedback(ease: Ease) {
+    protected open fun performClickWithVisualFeedback(rating: Rating) {
         // Delay could potentially be lower - testing with 20 left a visible "click"
-        when (ease) {
-            Ease.AGAIN -> easeButton1!!.performClickWithVisualFeedback()
-            Ease.HARD -> easeButton2!!.performClickWithVisualFeedback()
-            Ease.GOOD -> easeButton3!!.performClickWithVisualFeedback()
-            Ease.EASY -> easeButton4!!.performClickWithVisualFeedback()
+        when (rating) {
+            Rating.AGAIN -> easeButton1!!.performClickWithVisualFeedback()
+            Rating.HARD -> easeButton2!!.performClickWithVisualFeedback()
+            Rating.GOOD -> easeButton3!!.performClickWithVisualFeedback()
+            Rating.EASY -> easeButton4!!.performClickWithVisualFeedback()
+            Rating.UNRECOGNIZED -> {}
+        }
+    }
+
+    private fun showMinimalClickHint() {
+        if (minimalClickPrefHintShown) {
+            return
+        }
+
+        minimalClickPrefHintShown = true
+
+        showSnackbar(
+            getString(
+                R.string.show_answer_hint_long_press,
+                getString(R.string.pref_show_answer_long_press_time),
+            ),
+            minimalClickSpeed + Reviewer.ACTION_SNACKBAR_TIME,
+        ) {
+            setAction(R.string.settings) {
+                val settingsIntent =
+                    PreferencesActivity.getIntent(
+                        this@AbstractFlashcardViewer,
+                        AccessibilitySettingsFragment::class,
+                    )
+                startActivity(settingsIntent)
+            }
         }
     }
 
@@ -2115,7 +2165,7 @@ abstract class AbstractFlashcardViewer :
     internal inner class LinkDetectingGestureDetector :
         MyGestureDetector(),
         ShakeDetector.Listener {
-        private var shakeDetector: ShakeDetector? = null
+        private var shakeDetector: AnkiShakeDetector? = null
 
         init {
             initShakeDetector()
@@ -2124,11 +2174,14 @@ abstract class AbstractFlashcardViewer :
         private fun initShakeDetector() {
             Timber.d("Initializing shake detector")
             if (gestureProcessor.isBound(Gesture.SHAKE)) {
-                val sensorManager = getSystemService(SENSOR_SERVICE) as SensorManager
                 shakeDetector =
-                    ShakeDetector(this).apply {
-                        start(sensorManager, SensorManager.SENSOR_DELAY_UI)
-                    }
+                    AnkiShakeDetector
+                        .createInstance(
+                            context = this@AbstractFlashcardViewer,
+                            listener = this@LinkDetectingGestureDetector,
+                        )?.apply {
+                            start()
+                        }
             }
         }
 
@@ -2150,7 +2203,6 @@ abstract class AbstractFlashcardViewer :
         private val dispatchedTouchEvents = hashSetInit<MotionEvent>(2)
 
         override fun hearShake() {
-            Timber.d("Shake detected!")
             gestureProcessor.onShake()
         }
 
@@ -2256,7 +2308,12 @@ abstract class AbstractFlashcardViewer :
         destroyWebView(webView)
         webView = null
         // inflate a new instance of mCardFrame
-        cardFrame = inflateNewView<FrameLayout>(R.id.flashcard)
+        cardFrame =
+            inflateNewView<FrameLayout>(R.id.flashcard).apply {
+                // 'recreateWebView' applies setRenderWorkaround so the hardware renderer remains
+                // disabled if a user requests it
+                setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            }
         // Even with the above, I occasionally saw the above error. Manually trigger the GC.
         // I'll keep this line unless I see another crash, which would point to another underlying issue.
         System.gc()
@@ -2459,22 +2516,22 @@ abstract class AbstractFlashcardViewer :
                 }
 
                 Signal.ANSWER_ORDINAL_1 -> {
-                    flipOrAnswerCard(Ease.AGAIN)
+                    flipOrAnswerCard(Rating.AGAIN)
                     return true
                 }
 
                 Signal.ANSWER_ORDINAL_2 -> {
-                    flipOrAnswerCard(Ease.HARD)
+                    flipOrAnswerCard(Rating.HARD)
                     return true
                 }
 
                 Signal.ANSWER_ORDINAL_3 -> {
-                    flipOrAnswerCard(Ease.GOOD)
+                    flipOrAnswerCard(Rating.GOOD)
                     return true
                 }
 
                 Signal.ANSWER_ORDINAL_4 -> {
-                    flipOrAnswerCard(Ease.EASY)
+                    flipOrAnswerCard(Rating.EASY)
                     return true
                 }
             }
@@ -2533,7 +2590,7 @@ abstract class AbstractFlashcardViewer :
             }
             try {
                 startActivity(intent)
-            } catch (e: ActivityNotFoundException) {
+            } catch (_: ActivityNotFoundException) {
                 Timber.w("No app found to handle open external url from AbstractFlashcardViewer")
                 showSnackbar(R.string.activity_start_failed)
             }
@@ -2613,7 +2670,7 @@ abstract class AbstractFlashcardViewer :
 
     internal fun displayCouldNotFindMediaSnackbar(filename: String?) {
         showSnackbar(getString(R.string.card_viewer_could_not_find_image, filename)) {
-            setAction(R.string.help) { openUrl(getString(R.string.link_faq_missing_media).toUri()) }
+            setAction(R.string.help) { openUrl(R.string.link_faq_missing_media) }
         }
     }
 
@@ -2664,18 +2721,16 @@ abstract class AbstractFlashcardViewer :
     open fun getCardDataForJsApi(): AnkiDroidJsAPI.CardDataForJsApi = AnkiDroidJsAPI.CardDataForJsApi()
 
     override suspend fun handlePostRequest(
-        uri: String,
+        uri: PostRequestUri,
         bytes: ByteArray,
     ): ByteArray =
-        if (uri.startsWith(AnkiServer.ANKIDROID_JS_PREFIX)) {
+        uri.jsApiMethodName?.let { methodName ->
             jsApi.handleJsApiRequest(
-                uri.substring(AnkiServer.ANKIDROID_JS_PREFIX.length),
+                methodName,
                 bytes,
                 returnDefaultValues = true,
             )
-        } else {
-            throw IllegalArgumentException("unhandled request: $uri")
-        }
+        } ?: throw IllegalArgumentException("unhandled request: $uri")
 
     companion object {
         /**
@@ -2691,7 +2746,6 @@ abstract class AbstractFlashcardViewer :
          */
         const val INITIAL_HIDE_DELAY = 200
         internal var displayAnswer = false
-        const val DOUBLE_TAP_TIME_INTERVAL = "doubleTapTimeInterval"
         const val DEFAULT_DOUBLE_TAP_TIME_INTERVAL = 200
 
         /** Handle providing help for "Image Not Found"  */
@@ -2703,17 +2757,19 @@ abstract class AbstractFlashcardViewer :
         // maximum screen distance from initial touch where we will consider a click related to the touch
         private const val CLICK_ACTION_THRESHOLD = 200
 
+        private var minimalClickPrefHintShown = false
+
         /**
          * @return if [gesture] is a swipe, a transition to the same direction of the swipe
-         * else return [ActivityTransitionAnimation.Direction.FADE]
+         * else return [TransitionDirection.FADE]
          */
-        fun getAnimationTransitionFromGesture(gesture: Gesture?): ActivityTransitionAnimation.Direction =
+        fun getAnimationTransitionFromGesture(gesture: Gesture?): TransitionDirection =
             when (gesture) {
-                Gesture.SWIPE_UP -> ActivityTransitionAnimation.Direction.UP
-                Gesture.SWIPE_DOWN -> ActivityTransitionAnimation.Direction.DOWN
-                Gesture.SWIPE_RIGHT -> ActivityTransitionAnimation.Direction.RIGHT
-                Gesture.SWIPE_LEFT -> ActivityTransitionAnimation.Direction.LEFT
-                else -> ActivityTransitionAnimation.Direction.FADE
+                Gesture.SWIPE_UP -> TransitionDirection.UP
+                Gesture.SWIPE_DOWN -> TransitionDirection.DOWN
+                Gesture.SWIPE_RIGHT -> TransitionDirection.RIGHT
+                Gesture.SWIPE_LEFT -> TransitionDirection.LEFT
+                else -> TransitionDirection.FADE
             }
 
         fun Gesture?.toAnimationTransition() = getAnimationTransitionFromGesture(this)
@@ -2731,6 +2787,68 @@ abstract class AbstractFlashcardViewer :
                 return "$mediaDirUri/"
             }
             return ""
+        }
+
+        fun getCardMediaPlayerInstance(viewer: AbstractFlashcardViewer): CardMediaPlayer {
+            val soundErrorListener = viewer.createMediaErrorListener()
+
+            return CardMediaPlayer(
+                javascriptEvaluator = { viewer.webViewClient?.eval(it) },
+                mediaErrorListener = soundErrorListener,
+            ).apply {
+                setOnMediaGroupCompletedListener(viewer::onMediaGroupCompleted)
+            }
+        }
+
+        fun AbstractFlashcardViewer.createMediaErrorListener(): MediaErrorListener {
+            val activity = this
+            return object : MediaErrorListener {
+                override fun onMediaPlayerError(
+                    mp: MediaPlayer?,
+                    which: Int,
+                    extra: Int,
+                    uri: Uri,
+                ): MediaErrorBehavior {
+                    Timber.w("Media Error: (%d, %d)", which, extra)
+                    return onError(uri)
+                }
+
+                override fun onTtsError(
+                    error: TtsPlayer.TtsError,
+                    isAutomaticPlayback: Boolean,
+                ) {
+                    mediaErrorHandler.processTtsFailure(error, isAutomaticPlayback) {
+                        when (error) {
+                            is AndroidTtsError.MissingVoiceError ->
+                                TtsPlaybackErrorDialog.ttsPlaybackErrorDialog(activity, supportFragmentManager, error.tag)
+                            is AndroidTtsError.InvalidVoiceError ->
+                                activity.showSnackbar(getString(R.string.voice_not_supported))
+                            else -> activity.showSnackbar(error.localizedErrorMessage(activity))
+                        }
+                    }
+                }
+
+                override fun onError(uri: Uri): MediaErrorBehavior {
+                    if (uri.scheme != "file") {
+                        return CONTINUE_MEDIA
+                    }
+
+                    try {
+                        val file = uri.toFile()
+                        // There is a multitude of transient issues with the MediaPlayer. (1, -1001) for example
+                        // Retrying fixes most of these
+                        if (file.exists()) return RETRY_MEDIA
+                        // just doesn't exist - process the error
+                        mediaErrorHandler.processMissingMedia(
+                            file,
+                        ) { filename: String? -> displayCouldNotFindMediaSnackbar(filename) }
+                        return CONTINUE_MEDIA
+                    } catch (e: Exception) {
+                        Timber.w(e)
+                        return CONTINUE_MEDIA
+                    }
+                }
+            }
         }
     }
 }

@@ -16,15 +16,15 @@
 package com.ichi2.anki
 
 import android.content.Intent
-import androidx.core.os.bundleOf
+import android.os.Bundle
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.ichi2.anki.NoteEditor.Companion.intentLaunchedWithImage
+import com.ichi2.anki.NoteEditorFragment.Companion.intentLaunchedWithImage
 import com.ichi2.anki.noteeditor.NoteEditorLauncher
 import com.ichi2.anki.tests.InstrumentedTest
 import com.ichi2.anki.testutil.GrantStoragePermission
-import com.ichi2.anki.testutil.getEditor
+import com.ichi2.anki.testutil.getNoteEditorFragment
 import com.ichi2.testutils.common.Flaky
 import com.ichi2.testutils.common.OS
 import com.ichi2.utils.AssetHelper.TEXT_PLAIN
@@ -42,7 +42,7 @@ class NoteEditorIntentTest : InstrumentedTest() {
     var runtimePermissionRule: TestRule? = GrantStoragePermission.instance
 
     @get:Rule
-    var activityRuleIntent: ActivityScenarioRule<SingleFragmentActivity>? =
+    var activityRuleIntent: ActivityScenarioRule<NoteEditorActivity>? =
         ActivityScenarioRule(
             noteEditorTextIntent,
         )
@@ -56,7 +56,7 @@ class NoteEditorIntentTest : InstrumentedTest() {
 
         var currentFieldStrings: String? = null
         scenario.onActivity { activity ->
-            val editor = activity.getEditor()
+            val editor = activity.getNoteEditorFragment()
             currentFieldStrings = editor.currentFieldStrings[0]
         }
         MatcherAssert.assertThat(currentFieldStrings!!, Matchers.equalTo("sample text"))
@@ -74,7 +74,7 @@ class NoteEditorIntentTest : InstrumentedTest() {
 
     private val noteEditorTextIntent: Intent
         get() {
-            val bundle = bundleOf(Intent.EXTRA_TEXT to "sample text")
+            val bundle = Bundle().apply { putString(Intent.EXTRA_TEXT, "sample text") }
             return NoteEditorLauncher.PassArguments(bundle).toIntent(testContext, Intent.ACTION_SEND)
         }
 }

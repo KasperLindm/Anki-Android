@@ -24,9 +24,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.widget.Toast
 import androidx.core.content.edit
-import com.ichi2.anki.showThemedToast
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.immersivePlugin.ImKitNoteUpdater.processAndDisplayExample
-import com.ichi2.libanki.Card
+import com.ichi2.anki.libanki.Card
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

@@ -19,33 +19,41 @@ package com.ichi2.anki.reviewreminders
 import androidx.core.content.edit
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.anki.preferences.sharedPrefs
-import kotlinx.serialization.SerializationException
+import com.ichi2.anki.libanki.EpochMilliseconds
+import kotlinx.serialization.InternalSerializationApi
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
+import org.hamcrest.Description
+import org.hamcrest.Matcher
 import org.hamcrest.MatcherAssert.assertThat
-import org.hamcrest.Matchers.anEmptyMap
-import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.equalTo
+import org.hamcrest.Matchers.hasItem
+import org.hamcrest.Matchers.not
+import org.hamcrest.TypeSafeMatcher
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import kotlin.time.Duration.Companion.minutes
+import kotlin.reflect.full.memberProperties
 
+/**
+ * If tests in this file have failed, it may be because you have updated [ReviewReminder]!
+ * Please read the documentation of [ReviewReminder] carefully and ensure you have implemented
+ * a proper migration method to the new schema. See [TestingReviewReminderMigrationSettings] for examples.
+ */
 @RunWith(AndroidJUnit4::class)
 class ReviewRemindersDatabaseTest : RobolectricTest() {
-    private lateinit var reviewRemindersDatabase: ReviewRemindersDatabase
-
     private val did1 = 12345L
     private val did2 = 67890L
-    private val did3 = 13579L
 
+    private val emptyReminderGroup = ReviewReminderGroup()
     private val dummyDeckSpecificRemindersForDeckOne =
-        mapOf(
+        ReviewReminderGroup(
             ReviewReminderId(0) to
                 ReviewReminder.createReviewReminder(
                     ReviewReminderTime(9, 0),
-                    ReviewReminderSnoozeAmount.SetAmount(15.minutes, 2),
                     ReviewReminderCardTriggerThreshold(5),
                     ReviewReminderScope.DeckSpecific(did1),
                     false,
@@ -53,17 +61,15 @@ class ReviewRemindersDatabaseTest : RobolectricTest() {
             ReviewReminderId(1) to
                 ReviewReminder.createReviewReminder(
                     ReviewReminderTime(10, 30),
-                    ReviewReminderSnoozeAmount.Infinite(15.minutes),
                     ReviewReminderCardTriggerThreshold(10),
                     ReviewReminderScope.DeckSpecific(did1),
                 ),
         )
     private val dummyDeckSpecificRemindersForDeckTwo =
-        mapOf(
+        ReviewReminderGroup(
             ReviewReminderId(2) to
                 ReviewReminder.createReviewReminder(
                     ReviewReminderTime(10, 30),
-                    ReviewReminderSnoozeAmount.SetAmount(15.minutes, 2),
                     ReviewReminderCardTriggerThreshold(10),
                     ReviewReminderScope.DeckSpecific(did2),
                     true,
@@ -71,23 +77,20 @@ class ReviewRemindersDatabaseTest : RobolectricTest() {
             ReviewReminderId(3) to
                 ReviewReminder.createReviewReminder(
                     ReviewReminderTime(12, 30),
-                    ReviewReminderSnoozeAmount.Disabled,
                     ReviewReminderCardTriggerThreshold(20),
                     ReviewReminderScope.DeckSpecific(did2),
                 ),
         )
     private val dummyAppWideReminders =
-        mapOf(
+        ReviewReminderGroup(
             ReviewReminderId(4) to
                 ReviewReminder.createReviewReminder(
                     ReviewReminderTime(9, 0),
-                    ReviewReminderSnoozeAmount.SetAmount(30.minutes, 1),
                     ReviewReminderCardTriggerThreshold(5),
                 ),
             ReviewReminderId(5) to
                 ReviewReminder.createReviewReminder(
                     ReviewReminderTime(10, 30),
-                    ReviewReminderSnoozeAmount.Infinite(60.minutes),
                     ReviewReminderCardTriggerThreshold(10),
                 ),
         )
@@ -95,40 +98,39 @@ class ReviewRemindersDatabaseTest : RobolectricTest() {
     @Before
     override fun setUp() {
         super.setUp()
-        reviewRemindersDatabase = ReviewRemindersDatabase()
+        ReviewRemindersDatabase.remindersSharedPrefs.edit { clear() }
     }
 
     @After
     override fun tearDown() {
         super.tearDown()
-        // Reset the database after each test
-        targetContext.sharedPrefs().edit { clear() }
+        ReviewRemindersDatabase.remindersSharedPrefs.edit { clear() }
     }
 
     @Test
-    fun `getRemindersForDeck should return empty map when no reminders exist`() {
-        val reminders = reviewRemindersDatabase.getRemindersForDeck(did1)
-        assertThat(reminders, anEmptyMap())
+    fun `getRemindersForDeck should return empty group when no reminders exist`() {
+        val reminders = ReviewRemindersDatabase.getRemindersForDeck(did1)
+        assertThat(reminders, equalTo(emptyReminderGroup))
     }
 
     @Test
     fun `editRemindersForDeck and getRemindersForDeck should read and write reminders correctly`() {
-        reviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
-        val storedReminders = reviewRemindersDatabase.getRemindersForDeck(did1)
+        ReviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
+        val storedReminders = ReviewRemindersDatabase.getRemindersForDeck(did1)
         assertThat(storedReminders, equalTo(dummyDeckSpecificRemindersForDeckOne))
     }
 
     @Test
-    fun `getAllDeckSpecificReminders should return empty map when no reminders exist`() {
-        val reminders = reviewRemindersDatabase.getAllDeckSpecificReminders()
-        assertThat(reminders, anEmptyMap())
+    fun `getAllDeckSpecificReminders should return empty group when no reminders exist`() {
+        val reminders = ReviewRemindersDatabase.getAllDeckSpecificReminders()
+        assertThat(reminders, equalTo(emptyReminderGroup))
     }
 
     @Test
     fun `getAllDeckSpecificReminders should return all reminders across decks`() {
-        reviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
-        reviewRemindersDatabase.editRemindersForDeck(did2) { dummyDeckSpecificRemindersForDeckTwo }
-        val allReminders = reviewRemindersDatabase.getAllDeckSpecificReminders()
+        ReviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
+        ReviewRemindersDatabase.editRemindersForDeck(did2) { dummyDeckSpecificRemindersForDeckTwo }
+        val allReminders = ReviewRemindersDatabase.getAllDeckSpecificReminders()
         assertThat(
             allReminders,
             equalTo(dummyDeckSpecificRemindersForDeckOne + dummyDeckSpecificRemindersForDeckTwo),
@@ -136,179 +138,605 @@ class ReviewRemindersDatabaseTest : RobolectricTest() {
     }
 
     @Test
-    fun `getAllAppWideReminders should return empty map when no reminders exist`() {
-        val reminders = reviewRemindersDatabase.getAllAppWideReminders()
-        assertThat(reminders, anEmptyMap())
+    fun `getAllAppWideReminders should return empty group when no reminders exist`() {
+        val reminders = ReviewRemindersDatabase.getAllAppWideReminders()
+        assertThat(reminders, equalTo(emptyReminderGroup))
     }
 
     @Test
     fun `editAllAppWideReminders and getAllAppWideReminders should read and write reminders correctly`() {
-        reviewRemindersDatabase.editAllAppWideReminders { dummyAppWideReminders }
-        val storedReminders = reviewRemindersDatabase.getAllAppWideReminders()
+        ReviewRemindersDatabase.editAllAppWideReminders { dummyAppWideReminders }
+        val storedReminders = ReviewRemindersDatabase.getAllAppWideReminders()
         assertThat(storedReminders, equalTo(dummyAppWideReminders))
     }
 
+    /**
+     * Helper function to test how the database handles corrupted JSON strings.
+     * It should delete only the accessed ones, not throw an exception, and return an empty reminder group.
+     *
+     * @param corruptedValue the corrupted JSON string to be inserted into SharedPreferences for did1, did2, and the app-wide key
+     * @param expectedDeletedKeys the set of keys that should no longer be in SharedPreferences after the access
+     * @param access a lambda that accesses either deck-specific or app-wide reminders, which should trigger the deletion of the corrupted keys
+     */
+    private fun corruptedRemindersTest(
+        corruptedValue: String,
+        expectedDeletedKeys: Set<String>,
+        inputKeys: Set<String> =
+            setOf(
+                ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1,
+                ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did2,
+                ReviewRemindersDatabase.APP_WIDE_KEY,
+            ),
+        access: () -> ReviewReminderGroup,
+    ) {
+        ReviewRemindersDatabase.remindersSharedPrefs.edit {
+            inputKeys.forEach { key ->
+                putString(key, corruptedValue)
+            }
+        }
+        val reminders = access()
+        assertThat(reminders, equalTo(emptyReminderGroup))
+        val remainingKeys = ReviewRemindersDatabase.remindersSharedPrefs.all.keys
+        assertThat(remainingKeys + expectedDeletedKeys, equalTo(inputKeys))
+    }
+
     @Test
-    fun `editAllDeckSpecificReminders should update all reminders across decks`() {
-        val reminders1Old =
-            mapOf(
-                ReviewReminderId(0) to
-                    ReviewReminder.createReviewReminder(
-                        ReviewReminderTime(9, 0),
-                        ReviewReminderSnoozeAmount.SetAmount(15.minutes, 1),
-                        ReviewReminderCardTriggerThreshold(5),
-                        ReviewReminderScope.DeckSpecific(did1),
-                    ),
-            )
-        val reminders2Old =
-            mapOf(
-                ReviewReminderId(1) to
-                    ReviewReminder.createReviewReminder(
-                        ReviewReminderTime(10, 30),
-                        ReviewReminderSnoozeAmount.SetAmount(15.minutes, 1),
-                        ReviewReminderCardTriggerThreshold(10),
-                        ReviewReminderScope.DeckSpecific(did2),
-                    ),
-            )
-        val reminders2New =
-            mapOf(
-                ReviewReminderId(2) to
-                    ReviewReminder.createReviewReminder(
-                        ReviewReminderTime(10, 45),
-                        ReviewReminderSnoozeAmount.SetAmount(15.minutes, 1),
-                        ReviewReminderCardTriggerThreshold(10),
-                        ReviewReminderScope.DeckSpecific(did2),
-                    ),
-            )
-        val reminders3New =
-            mapOf(
-                ReviewReminderId(3) to
-                    ReviewReminder.createReviewReminder(
-                        ReviewReminderTime(11, 0),
-                        ReviewReminderSnoozeAmount.SetAmount(15.minutes, 1),
-                        ReviewReminderCardTriggerThreshold(25),
-                        ReviewReminderScope.DeckSpecific(did3),
-                    ),
-            )
+    fun `getRemindersForDeck should delete reminders if JSON string for StoredReviewReminderGroup is corrupted`() {
+        corruptedRemindersTest(
+            corruptedValue = "corrupted_and_invalid_json_string",
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1),
+        ) {
+            ReviewRemindersDatabase.getRemindersForDeck(did1)
+        }
+    }
 
-        reviewRemindersDatabase.editRemindersForDeck(did1) { reminders1Old }
-        reviewRemindersDatabase.editRemindersForDeck(did2) { reminders2Old }
+    @Test
+    fun `getRemindersForDeck should delete reminders if JSON string is not a StoredReviewReminderGroup`() {
+        corruptedRemindersTest(
+            corruptedValue = Json.encodeToString(Pair("not a group of", "review reminders")),
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did2),
+        ) {
+            ReviewRemindersDatabase.getRemindersForDeck(did2)
+        }
+    }
 
-        reviewRemindersDatabase.editAllDeckSpecificReminders { reminders2New + reminders3New }
+    @Test
+    fun `getRemindersForDeck should delete reminders if JSON string for review reminder is corrupted`() {
+        corruptedRemindersTest(
+            corruptedValue =
+                Json.encodeToString(
+                    ReviewRemindersDatabase.StoredReviewReminderGroup(
+                        ReviewRemindersDatabase.schemaVersion,
+                        "corrupted_and_invalid_json_string",
+                    ),
+                ),
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1),
+        ) {
+            ReviewRemindersDatabase.getRemindersForDeck(did1)
+        }
+    }
 
-        val storedReminders1 = reviewRemindersDatabase.getRemindersForDeck(did1)
-        val storedReminders2 = reviewRemindersDatabase.getRemindersForDeck(did2)
-        val storedReminders3 = reviewRemindersDatabase.getRemindersForDeck(did3)
-        val allStoredReminders = reviewRemindersDatabase.getAllDeckSpecificReminders()
+    @Test
+    fun `getAllAppWideReminders should delete reminders if JSON string for StoredReviewReminderGroup is corrupted`() {
+        corruptedRemindersTest(
+            corruptedValue = "corrupted_and_invalid_json_string",
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.APP_WIDE_KEY),
+        ) {
+            ReviewRemindersDatabase.getAllAppWideReminders()
+        }
+    }
 
-        assertThat(storedReminders1, anEmptyMap())
-        assertThat(storedReminders2, equalTo(reminders2New))
-        assertThat(storedReminders3, equalTo(reminders3New))
+    @Test
+    fun `getAllAppWideReminders should delete reminders if JSON string is not a StoredReviewReminderGroup`() {
+        corruptedRemindersTest(
+            corruptedValue = Json.encodeToString(Pair("not a group of", "review reminders")),
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.APP_WIDE_KEY),
+        ) {
+            ReviewRemindersDatabase.getAllAppWideReminders()
+        }
+    }
+
+    @Test
+    fun `getAllAppWideReminders should delete reminders if JSON string for review reminder is corrupted`() {
+        corruptedRemindersTest(
+            corruptedValue =
+                Json.encodeToString(
+                    ReviewRemindersDatabase.StoredReviewReminderGroup(
+                        ReviewRemindersDatabase.schemaVersion,
+                        "corrupted_and_invalid_json_string",
+                    ),
+                ),
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.APP_WIDE_KEY),
+        ) {
+            ReviewRemindersDatabase.getAllAppWideReminders()
+        }
+    }
+
+    @Test
+    fun `getAllDeckSpecificReminders should delete reminders if JSON string for StoredReviewReminderGroup is corrupted`() {
+        corruptedRemindersTest(
+            corruptedValue = "corrupted_and_invalid_json_string",
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1, ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did2),
+        ) {
+            ReviewRemindersDatabase.getAllDeckSpecificReminders()
+        }
+    }
+
+    @Test
+    fun `getAllDeckSpecificReminders should delete reminders if JSON string is not a StoredReviewReminderGroup`() {
+        corruptedRemindersTest(
+            corruptedValue = Json.encodeToString(Pair("not a group of", "review reminders")),
+            expectedDeletedKeys = setOf(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1, ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did2),
+        ) {
+            ReviewRemindersDatabase.getAllDeckSpecificReminders()
+        }
+    }
+
+    @Test
+    fun `getAllDeckSpecificReminders should delete reminders if JSON string for review reminder is corrupted`() {
+        corruptedRemindersTest(
+            corruptedValue =
+                Json.encodeToString(
+                    ReviewRemindersDatabase.StoredReviewReminderGroup(
+                        ReviewRemindersDatabase.schemaVersion,
+                        "corrupted_and_invalid_json_string",
+                    ),
+                ),
+            expectedDeletedKeys =
+                setOf(
+                    ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1,
+                    ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did2,
+                ),
+        ) {
+            ReviewRemindersDatabase.getAllDeckSpecificReminders()
+        }
+    }
+
+    @Test
+    fun `editRemindersForDeck should delete SharedPreferences key if no reminders are returned`() {
+        ReviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
+        ReviewRemindersDatabase.editRemindersForDeck(did1) { ReviewReminderGroup() }
+        val attemptedRetrieval = ReviewRemindersDatabase.getRemindersForDeck(did1)
+        assertThat(attemptedRetrieval, equalTo(emptyReminderGroup))
         assertThat(
-            allStoredReminders,
-            equalTo(reminders2New + reminders3New),
+            ReviewRemindersDatabase.remindersSharedPrefs.all.keys,
+            not(hasItem(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1)),
         )
     }
 
-    @Test(expected = SerializationException::class)
-    fun `getRemindersForDeck should throw SerializationException if JSON string is corrupted`() {
-        targetContext.sharedPrefs().edit {
-            putString(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1, "corrupted_and_invalid_json_string")
-        }
-        reviewRemindersDatabase.getRemindersForDeck(did1)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `getRemindersForDeck should throw IllegalArgumentException if JSON string is not a ReviewReminder`() {
-        val randomObject = Pair("not a map of", "review reminders")
-        targetContext.sharedPrefs().edit {
-            putString(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1, Json.encodeToString(randomObject))
-        }
-        reviewRemindersDatabase.getRemindersForDeck(did1)
-    }
-
-    @Test(expected = SerializationException::class)
-    fun `getAllAppWideReminders should throw SerializationException if JSON string is corrupted`() {
-        targetContext.sharedPrefs().edit {
-            putString(ReviewRemindersDatabase.APP_WIDE_KEY, "corrupted_and_invalid_json_string")
-        }
-        reviewRemindersDatabase.getAllAppWideReminders()
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `getAllAppWideReminders should throw IllegalArgumentException if JSON string is not a ReviewReminder`() {
-        val randomObject = Pair("not a map of", "review reminders")
-        targetContext.sharedPrefs().edit {
-            putString(ReviewRemindersDatabase.APP_WIDE_KEY, Json.encodeToString(randomObject))
-        }
-        reviewRemindersDatabase.getAllAppWideReminders()
-    }
-
-    @Test(expected = SerializationException::class)
-    fun `getAllDeckSpecificReminders should throw SerializationException if JSON string is corrupted`() {
-        targetContext.sharedPrefs().edit {
-            putString(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1, "corrupted_and_invalid_json_string")
-        }
-        reviewRemindersDatabase.getAllDeckSpecificReminders()
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `getAllDeckSpecificReminders should throw IllegalArgumentException if JSON string is not a ReviewReminder`() {
-        val randomObject = Pair("not a map of", "review reminders")
-        targetContext.sharedPrefs().edit {
-            putString(ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did1, Json.encodeToString(randomObject))
-        }
-        reviewRemindersDatabase.getAllDeckSpecificReminders()
-    }
-
     @Test
-    fun `getAllReviewReminderSharedPrefsAsMap should return empty map if no reminders exist`() {
-        val sharedPrefs = reviewRemindersDatabase.getAllReviewReminderSharedPrefsAsMap()
-        assertThat(sharedPrefs, anEmptyMap())
+    fun `editAllAppWideReminders should delete SharedPreferences key if no reminders are returned`() {
+        ReviewRemindersDatabase.editAllAppWideReminders { dummyAppWideReminders }
+        ReviewRemindersDatabase.editAllAppWideReminders { ReviewReminderGroup() }
+        val attemptedRetrieval = ReviewRemindersDatabase.getAllAppWideReminders()
+        assertThat(attemptedRetrieval, equalTo(emptyReminderGroup))
+        assertThat(
+            ReviewRemindersDatabase.remindersSharedPrefs.all.keys,
+            not(hasItem(ReviewRemindersDatabase.APP_WIDE_KEY)),
+        )
     }
 
-    @Test
-    fun `getAllReviewReminderSharedPrefsAsMap should return only review reminder shared preferences`() {
-        reviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
-        reviewRemindersDatabase.editAllAppWideReminders { dummyAppWideReminders }
+    @Test(expected = IllegalArgumentException::class)
+    fun `editAllAppWideReminders with deck specific reminders should throw IllegalArgumentException`() {
+        ReviewRemindersDatabase.editAllAppWideReminders { dummyDeckSpecificRemindersForDeckOne }
+    }
 
-        targetContext.sharedPrefs().edit {
-            putString("unrelated shared preference", "that should not be returned")
+    @Test(expected = IllegalArgumentException::class)
+    fun `editRemindersForDeck with app wide reminders should throw IllegalArgumentException`() {
+        ReviewRemindersDatabase.editRemindersForDeck(did1) { dummyAppWideReminders }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `editRemindersForDeck with reminders for different deck should throw IllegalArgumentException`() {
+        ReviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckTwo }
+    }
+
+    /**
+     * When review reminders are migrated to the new schema, the reminders' IDs and latestNotifTimes will be recreated from scratch.
+     * Thus, validation that our tests succeeded should ignore these fields.
+     * This custom Hamcrest matcher performs this validation using reflection.
+     */
+    private fun containsEqualReviewRemindersExcludingVolatileFields(
+        expected: Collection<ReviewReminder>,
+    ): Matcher<Iterable<ReviewReminder>> =
+        object : TypeSafeMatcher<Iterable<ReviewReminder>>() {
+            override fun describeTo(description: Description) {
+                description.appendValue(expected)
+            }
+
+            override fun matchesSafely(actual: Iterable<ReviewReminder>): Boolean {
+                val volatileFields = setOf("id", "latestNotifTime")
+
+                val expectedSet =
+                    expected
+                        .map { e ->
+                            ReviewReminder::class
+                                .memberProperties
+                                .filterNot { it.name in volatileFields }
+                                .associateWith { it.get(e) }
+                        }.toSet()
+
+                val actualSet =
+                    actual
+                        .map { a ->
+                            ReviewReminder::class
+                                .memberProperties
+                                .filterNot { it.name in volatileFields }
+                                .associateWith { it.get(a) }
+                        }.toSet()
+
+                return expectedSet == actualSet
+            }
         }
 
-        val reviewReminderSharedPrefs =
-            reviewRemindersDatabase
-                .getAllReviewReminderSharedPrefsAsMap()
+    /**
+     * If this test has failed, please ensure the review reminder schema version and old schemas in the review reminder
+     * migration chain are set correctly. If you've written a new migration, please also write a new test in this file
+     * to prove your migration works!
+     *
+     * This test is designed to fail and be updated every time the schema is changed
+     * to ensure developers know what they are doing and to remind them to write migration tests.
+     */
+    @Test
+    fun `current schema version points to ReviewReminder`() {
+        assertThat(ReviewRemindersDatabase.schemaVersion.value, equalTo(3))
+        assertThat(
+            ReviewRemindersDatabase
+                .oldReviewReminderSchemasForMigration
+                .keys
+                .last()
+                .value,
+            equalTo(3),
+        )
+        assertThat(
+            ReviewRemindersDatabase
+                .oldReviewReminderSchemasForMigration
                 .values
-                .toList()
-                .map { Json.decodeFromString<Map<ReviewReminderId, ReviewReminder>>(it as String) }
+                .last(),
+            equalTo(ReviewReminder::class),
+        )
+    }
 
-        assertThat(reviewReminderSharedPrefs, containsInAnyOrder(dummyDeckSpecificRemindersForDeckOne, dummyAppWideReminders))
+    /**
+     * If this test has failed, you have likely updated [ReviewReminder] without writing a migration!
+     * Please write a migration (see [ReviewReminder] and the tests in this file for more information),
+     * update the latest schema version (see [ReviewRemindersDatabase]), add a new test in this file
+     * to prove your migration works, and update this test to the new latest schema version.
+     *
+     * To get a raw string, add a log to [ReviewRemindersDatabase.decodeJson] to print out its input string.
+     *
+     * This test is designed to fail and be updated every time the schema is changed
+     * to ensure developers know what they are doing and to remind them to write migration tests.
+     */
+    @Test
+    fun `raw ReviewReminder string can be deserialized without throwing`() {
+        val rawString =
+            """
+            {
+            "version":3,
+            "remindersMapJson":"{\"22\":{\"id\":22,\"time\":{\"hour\":14,\"minute\":16},\"cardTriggerThreshold\":1,\"scope\":{\"type\":\"com.ichi2.anki.reviewreminders.ReviewReminderScope.Global\"},\"enabled\":true,\"latestNotifTime\":1771193761002,\"profileID\":\"\",\"onlyNotifyIfNoReviews\":false}}"
+            }
+            """.trimIndent()
+
+        val storedReviewReminderGroup = Json.decodeFromString<ReviewRemindersDatabase.StoredReviewReminderGroup>(rawString)
+        val mapSerializer = MapSerializer(ReviewReminderId.serializer(), ReviewReminder.serializer())
+        Json.decodeFromString(mapSerializer, storedReviewReminderGroup.remindersMapJson)
+    }
+
+    /**
+     * If this test has failed, you have likely updated [ReviewReminder]'s schema! Please ensure you've written
+     * a migration for this schema change (see [ReviewReminder]) and write a test in this file to prove your migration works.
+     *
+     * This test is designed to fail and be updated every time the schema is changed
+     * to ensure developers know what they are doing and to remind them to write migration tests.
+     */
+    @Test
+    fun `ReviewReminder properties and types are the expected values`() {
+        val expectedPropertiesWithTypes =
+            mapOf(
+                "id" to ReviewReminderId::class,
+                "time" to ReviewReminderTime::class,
+                "cardTriggerThreshold" to ReviewReminderCardTriggerThreshold::class,
+                "scope" to ReviewReminderScope::class,
+                "enabled" to Boolean::class,
+                "latestNotifTime" to EpochMilliseconds::class,
+                "profileID" to String::class,
+                "onlyNotifyIfNoReviews" to Boolean::class,
+            )
+
+        val actualPropertiesWithTypes =
+            ReviewReminder::class
+                .memberProperties
+                .associate { it.name to it.returnType.classifier }
+
+        assertThat(actualPropertiesWithTypes, equalTo(expectedPropertiesWithTypes))
+    }
+
+    /**
+     * A single test case for migration testing.
+     * @see assertMigrationsWork
+     */
+    private data class MigrationTestCase(
+        val inputVersion: ReviewReminderSchemaVersion,
+        val input: ReviewReminderSchema,
+        val expectedOutput: ReviewReminder,
+    )
+
+    /**
+     * Helper function for performing migrations and asserting they work as expected.
+     *
+     * In order to create a unified helper function for doing this which can accept arbitrary subclasses
+     * of [ReviewReminderSchema] and get their serializers at runtime, we need to opt into
+     * the internal serialization API. Since this is a test-only function, this should be acceptable.
+     */
+    @OptIn(InternalSerializationApi::class)
+    private fun assertMigrationsWork(vararg testCases: MigrationTestCase) {
+        // Group
+        val groupedByScope =
+            testCases.groupBy {
+                when (val scope = it.expectedOutput.scope) {
+                    is ReviewReminderScope.DeckSpecific -> scope.did
+                    is ReviewReminderScope.Global -> null
+                }
+            }
+
+        // Write
+        groupedByScope.forEach { (did, casesInScope) ->
+            // Reading and writing is done per scope, so all test cases in a scope will have the same input version
+            if (casesInScope.map { it.inputVersion }.toSet().size != 1) {
+                throw IllegalArgumentException("All test cases in a scope must have the same input version and type")
+            }
+            val version = casesInScope.first().inputVersion
+            val inputType = ReviewRemindersDatabase.oldReviewReminderSchemasForMigration[version]!!
+
+            // We need an unchecked runtime cast to allow this helper to operate on arbitrary subclasses of ReviewReminderSchema
+            @Suppress("UNCHECKED_CAST")
+            val inputSerializer = inputType.serializer() as KSerializer<Any>
+            val mapSerializer = MapSerializer(ReviewReminderId.serializer(), inputSerializer)
+
+            val inputMap = casesInScope.associate { it.input.id to it.input }
+            val packagedInput =
+                ReviewRemindersDatabase.StoredReviewReminderGroup(
+                    version,
+                    Json.encodeToString(mapSerializer, inputMap),
+                )
+
+            val key =
+                if (did != null) {
+                    ReviewRemindersDatabase.DECK_SPECIFIC_KEY + did
+                } else {
+                    ReviewRemindersDatabase.APP_WIDE_KEY
+                }
+            ReviewRemindersDatabase.remindersSharedPrefs.edit(commit = true) {
+                putString(key, Json.encodeToString(packagedInput))
+            }
+        }
+
+        // Read and assert
+        groupedByScope.forEach { (did, casesInScope) ->
+            val retrievedReminders =
+                if (did != null) {
+                    ReviewRemindersDatabase.getRemindersForDeck(did)
+                } else {
+                    ReviewRemindersDatabase.getAllAppWideReminders()
+                }
+
+            // We ignore ID because the migration process will generate new review reminders from scratch during the migration
+            // ID is a private, inaccessible property
+            // Instead, we only check that the ID matches the key in the map; all other properties can be compared normally
+            retrievedReminders.forEach { id, reminder ->
+                assertThat(id, equalTo(reminder.id))
+            }
+            assertThat(
+                retrievedReminders.getRemindersList(),
+                containsEqualReviewRemindersExcludingVolatileFields(
+                    casesInScope.map { it.expectedOutput },
+                ),
+            )
+        }
+
+        // Shared Preferences should not contain any random corrupted keys after or due to the migration process
+        assertThat(
+            ReviewRemindersDatabase.remindersSharedPrefs.all.size,
+            equalTo(groupedByScope.size),
+        )
     }
 
     @Test
-    fun `deleteAllReviewReminderSharedPrefs should do nothing if there are no review reminder shared preferences`() {
-        targetContext.sharedPrefs().edit {
-            putString("unrelated shared preference", "that should not be deleted")
-        }
-        val sharedPrefsBefore = targetContext.sharedPrefs().all
-        reviewRemindersDatabase.deleteAllReviewReminderSharedPrefs()
-        val sharedPrefsAfter = targetContext.sharedPrefs().all
-        assertThat(sharedPrefsBefore, equalTo(sharedPrefsAfter))
+    fun `review reminder schema migration works`() {
+        // Save existing mocks
+        val savedOldReviewReminderSchemasForMigration = ReviewRemindersDatabase.oldReviewReminderSchemasForMigration
+        val savedSchemaVersion = ReviewRemindersDatabase.schemaVersion
+        // Inject mocks
+        ReviewRemindersDatabase.schemaVersion = ReviewReminderSchemaVersion(3)
+        ReviewRemindersDatabase.oldReviewReminderSchemasForMigration =
+            mapOf(
+                ReviewReminderSchemaVersion(1) to TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionOne::class,
+                ReviewReminderSchemaVersion(2) to TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionTwo::class,
+                ReviewReminderSchemaVersion(3) to ReviewReminder::class,
+            )
+
+        assertMigrationsWork(
+            // To spice things up, some will be version one...
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(1),
+                input =
+                    TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionOne(
+                        id = ReviewReminderId(0),
+                        hour = 9,
+                        minute = 0,
+                        cardTriggerThreshold = 5,
+                        did = did1,
+                        enabled = false,
+                    ),
+                expectedOutput = dummyDeckSpecificRemindersForDeckOne[ReviewReminderId(0)]!!,
+            ),
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(1),
+                input =
+                    TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionOne(
+                        id = ReviewReminderId(1),
+                        hour = 10,
+                        minute = 30,
+                        cardTriggerThreshold = 10,
+                        did = did1,
+                    ),
+                expectedOutput = dummyDeckSpecificRemindersForDeckOne[ReviewReminderId(1)]!!,
+            ),
+            // ...and some will be version two...
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(2),
+                input =
+                    TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionTwo(
+                        id = ReviewReminderId(2),
+                        time = TestingReviewReminderMigrationSettings.VersionTwoDataClasses.ReviewReminderTime(10, 30),
+                        snoozeAmount = 1,
+                        cardTriggerThreshold = 10,
+                        did = did2,
+                        enabled = true,
+                    ),
+                expectedOutput = dummyDeckSpecificRemindersForDeckTwo[ReviewReminderId(2)]!!,
+            ),
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(2),
+                input =
+                    TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionTwo(
+                        id = ReviewReminderId(3),
+                        time = TestingReviewReminderMigrationSettings.VersionTwoDataClasses.ReviewReminderTime(12, 30),
+                        snoozeAmount = 1,
+                        cardTriggerThreshold = 20,
+                        did = did2,
+                    ),
+                expectedOutput = dummyDeckSpecificRemindersForDeckTwo[ReviewReminderId(3)]!!,
+            ),
+            // ...and some will be app-wide for good measure
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(1),
+                input =
+                    TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionOne(
+                        id = ReviewReminderId(4),
+                        hour = 9,
+                        minute = 0,
+                        cardTriggerThreshold = 5,
+                        did = -1L,
+                    ),
+                expectedOutput = dummyAppWideReminders[ReviewReminderId(4)]!!,
+            ),
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(1),
+                input =
+                    TestingReviewReminderMigrationSettings.ReviewReminderTestSchemaVersionOne(
+                        id = ReviewReminderId(5),
+                        hour = 10,
+                        minute = 30,
+                        cardTriggerThreshold = 10,
+                        did = -1L,
+                    ),
+                expectedOutput = dummyAppWideReminders[ReviewReminderId(5)]!!,
+            ),
+        )
+
+        // Reset mocks
+        ReviewRemindersDatabase.schemaVersion = savedSchemaVersion
+        ReviewRemindersDatabase.oldReviewReminderSchemasForMigration = savedOldReviewReminderSchemasForMigration
     }
 
     @Test
-    fun `deleteAllReviewReminderSharedPrefs should delete all review reminder shared preferences`() {
-        targetContext.sharedPrefs().edit {
-            putString("unrelated shared preference", "that should not be deleted")
-        }
-        val sharedPrefsBefore = targetContext.sharedPrefs().all
+    fun `review reminder v1 to v2 migration works`() {
+        assertMigrationsWork(
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(1),
+                input =
+                    ReviewReminderSchemaV1(
+                        id = ReviewReminderId(0),
+                        time = ReviewReminderTime(9, 0),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(5),
+                        scope = ReviewReminderScope.DeckSpecific(did1),
+                        enabled = true,
+                        profileID = "",
+                    ),
+                expectedOutput =
+                    ReviewReminder.createReviewReminder(
+                        time = ReviewReminderTime(9, 0),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(5),
+                        scope = ReviewReminderScope.DeckSpecific(did1),
+                        enabled = true,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = false,
+                    ),
+            ),
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(1),
+                input =
+                    ReviewReminderSchemaV1(
+                        id = ReviewReminderId(1),
+                        time = ReviewReminderTime(10, 30),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(10),
+                        scope = ReviewReminderScope.Global,
+                        enabled = false,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = true,
+                    ),
+                expectedOutput =
+                    ReviewReminder.createReviewReminder(
+                        time = ReviewReminderTime(10, 30),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(10),
+                        scope = ReviewReminderScope.Global,
+                        enabled = false,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = true,
+                    ),
+            ),
+        )
+    }
 
-        reviewRemindersDatabase.editRemindersForDeck(did1) { dummyDeckSpecificRemindersForDeckOne }
-        reviewRemindersDatabase.editAllAppWideReminders { dummyAppWideReminders }
-        reviewRemindersDatabase.deleteAllReviewReminderSharedPrefs()
-
-        val sharedPrefsAfter = targetContext.sharedPrefs().all
-        assertThat(sharedPrefsBefore, equalTo(sharedPrefsAfter))
+    @Test
+    fun `review reminder v2 to v3 migration works`() {
+        assertMigrationsWork(
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(2),
+                input =
+                    ReviewReminderSchemaV2(
+                        id = ReviewReminderId(0),
+                        time = ReviewReminderTime(10, 30),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(10),
+                        scope = ReviewReminderScope.Global,
+                        enabled = true,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = false,
+                    ),
+                expectedOutput =
+                    ReviewReminder.createReviewReminder(
+                        time = ReviewReminderTime(10, 30),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(10),
+                        scope = ReviewReminderScope.Global,
+                        enabled = true,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = false,
+                    ),
+            ),
+            MigrationTestCase(
+                inputVersion = ReviewReminderSchemaVersion(2),
+                input =
+                    ReviewReminderSchemaV2(
+                        id = ReviewReminderId(1),
+                        time = ReviewReminderTime(12, 0),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(20),
+                        scope = ReviewReminderScope.DeckSpecific(did2),
+                        enabled = false,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = true,
+                    ),
+                expectedOutput =
+                    ReviewReminder.createReviewReminder(
+                        time = ReviewReminderTime(12, 0),
+                        cardTriggerThreshold = ReviewReminderCardTriggerThreshold(20),
+                        scope = ReviewReminderScope.DeckSpecific(did2),
+                        enabled = false,
+                        profileID = "",
+                        onlyNotifyIfNoReviews = true,
+                    ),
+            ),
+        )
     }
 }

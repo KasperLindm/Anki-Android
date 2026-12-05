@@ -1,29 +1,34 @@
-/***************************************************************************************
- * Copyright (c) 2022 Ankitects Pty Ltd <https://apps.ankiweb.net>                       *
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+/*
+ * Copyright (c) 2022 Ankitects Pty Ltd <https://apps.ankiweb.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 
 package com.ichi2.anki
 
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.DialogInterface
+import android.database.sqlite.SQLiteDatabaseCorruptException
+import android.net.Uri
+import android.text.format.Formatter
 import android.view.WindowManager
 import android.view.WindowManager.BadTokenException
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
+import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
@@ -31,40 +36,57 @@ import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.viewModelScope
 import anki.collection.Progress
 import com.ichi2.anki.CollectionManager.TR
-import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.CrashReportData.Companion.throwIfDialogUnusable
+import com.ichi2.anki.CrashReportData.Companion.toCrashReportData
+import com.ichi2.anki.backend.DatabaseCorruption
+import com.ichi2.anki.common.android.AnkiBroadcastReceiver
+import com.ichi2.anki.common.annotations.UseContextParameter
+import com.ichi2.anki.common.coroutines.applicationScope
+import com.ichi2.anki.common.crashreporting.CrashReportService
+import com.ichi2.anki.common.destinations.DeckOptionsDestination
+import com.ichi2.anki.dialogs.DatabaseErrorDialog
+import com.ichi2.anki.dialogs.DatabaseErrorDialog.DatabaseErrorDialogType
 import com.ichi2.anki.exception.StorageAccessException
+import com.ichi2.anki.libanki.exception.InvalidSearchException
+import com.ichi2.anki.pages.fromCurrentDeck
+import com.ichi2.anki.pages.toIntent
 import com.ichi2.anki.snackbar.showSnackbar
-import com.ichi2.libanki.Collection
+import com.ichi2.anki.ui.internationalization.sentenceCase
+import com.ichi2.anki.utils.openUrl
+import com.ichi2.utils.create
 import com.ichi2.utils.message
-import com.ichi2.utils.negativeButton
+import com.ichi2.utils.neutralButton
 import com.ichi2.utils.positiveButton
-import com.ichi2.utils.show
+import com.ichi2.utils.setupEnterKeyHandler
 import com.ichi2.utils.title
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import net.ankiweb.rsdroid.Backend
 import net.ankiweb.rsdroid.BackendException
+import net.ankiweb.rsdroid.BackendException.BackendCardTypeException
 import net.ankiweb.rsdroid.exceptions.BackendInterruptedException
+import net.ankiweb.rsdroid.exceptions.BackendInvalidInputException
 import net.ankiweb.rsdroid.exceptions.BackendNetworkException
 import net.ankiweb.rsdroid.exceptions.BackendSyncException
 import org.jetbrains.annotations.VisibleForTesting
 import timber.log.Timber
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
-import kotlin.coroutines.resume
-import kotlin.coroutines.suspendCoroutine
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Overridable reference to [Dispatchers.IO]. Useful if tests can't use it */
 // COULD_BE_BETTER: this shouldn't be necessary, but TestClass::runWith needs it
@@ -79,6 +101,11 @@ var throwOnShowError = false
  * Runs a suspend function that catches any uncaught errors and reports them to the user.
  * Errors from the backend contain localized text that is often suitable to show to the user as-is.
  * Other errors should ideally be handled in the block.
+ *
+ * @param context Coroutine context passed to [launch]
+ * @param errorMessageHandler Called after an exception is caught and logged, input is either
+ * `Exception.localizedMessage` or `Exception.toString()`
+ * @param block code to execute inside [launch]
  */
 fun CoroutineScope.launchCatching(
     context: CoroutineContext = EmptyCoroutineContext,
@@ -91,13 +118,14 @@ fun CoroutineScope.launchCatching(
         } catch (cancellationException: CancellationException) {
             // CancellationException should be re-thrown to propagate it to the parent coroutine
             throw cancellationException
-        } catch (backendException: BackendException) {
-            Timber.w(backendException)
-            val message = backendException.localizedMessage ?: backendException.toString()
-            errorMessageHandler.invoke(message)
         } catch (exception: Exception) {
             Timber.w(exception)
-            errorMessageHandler.invoke(exception.toString())
+            val message =
+                when (exception) {
+                    is BackendException, is InvalidSearchException -> exception.localizedMessage
+                    else -> null
+                } ?: exception.toString()
+            errorMessageHandler.invoke(message)
         }
     }
 
@@ -108,7 +136,10 @@ interface OnErrorListener {
 fun <T, U> T.launchCatchingIO(block: suspend T.() -> U): Job where T : ViewModel, T : OnErrorListener =
     viewModelScope.launchCatching(
         ioDispatcher,
-        { onError.emit(it) },
+        {
+            onError.emit(it)
+            if (throwOnShowError) throw IllegalStateException("throwOnShowError: $it")
+        },
         { block() },
     )
 
@@ -161,7 +192,7 @@ suspend fun <T> FragmentActivity.runCatching(
     } catch (exc: Exception) {
         if (skipCrashReport?.invoke(exc) == true) {
             Timber.i("Showing error dialog but not sending a crash report.")
-            showError(this, exc.localizedMessage!!, exc, false, enableEnterKeyHandler = true)
+            showError(exc.localizedMessage!!, exc.toCrashReportData(this, reportException = false))
             return null
         }
         when (exc) {
@@ -172,56 +203,34 @@ suspend fun <T> FragmentActivity.runCatching(
                 Timber.w(exc, errorMessage)
                 exc.localizedMessage?.let { showSnackbar(it) }
             }
-            is BackendNetworkException, is BackendSyncException, is StorageAccessException -> {
+            is BackendNetworkException, is BackendSyncException, is StorageAccessException, is BackendCardTypeException -> {
                 // these exceptions do not generate worthwhile crash reports
                 Timber.i("Showing error dialog but not sending a crash report.")
-                showError(this, exc.localizedMessage!!, exc, false, enableEnterKeyHandler = true)
+                showError(exc.localizedMessage!!, exc.toCrashReportData(this, reportException = false))
             }
             is BackendException -> {
                 Timber.e(exc, errorMessage)
                 if (callerTrace != null) Timber.e(callerTrace)
-                showError(this, exc.localizedMessage!!, exc)
+                showError(exc.localizedMessage!!, exc.toCrashReportData(this))
+            }
+            is SQLiteDatabaseCorruptException -> {
+                Timber.e(exc, errorMessage)
+                DatabaseCorruption.isDetected = true
+                if (callerTrace != null) Timber.e(callerTrace)
+                (this as? AnkiActivity)
+                    ?.showDatabaseErrorDialog(
+                        errorDialogType = DatabaseErrorDialogType.DIALOG_LOAD_FAILED,
+                        exceptionData = DatabaseErrorDialog.CustomExceptionData.fromException(exc),
+                    )
             }
             else -> {
                 Timber.e(exc, errorMessage)
                 if (callerTrace != null) Timber.e(callerTrace)
-                showError(this, exc.toString(), exc)
+                showError(exc)
             }
         }
     }
     return null
-}
-
-/**
- * Returns CoroutineExceptionHandler which catches any uncaught exceptions and reports it to user
- * Errors from the backend contain localized text that is often suitable to show to the user as-is.
- * Other errors should ideally be handled in the block.
- *
- * Typically you'll want to use [launchCatchingTask] instead; this routine is mainly useful for
- * launching tasks in an activity that is not a lifecycleOwner.
- *
- * @return [CoroutineExceptionHandler]
- * @see [FragmentActivity.launchCatchingTask]
- */
-fun getCoroutineExceptionHandler(
-    activity: Activity,
-    errorMessage: String? = null,
-) = CoroutineExceptionHandler { _, throwable ->
-    // No need to check for cancellation-exception, it does not gets caught by CoroutineExceptionHandler
-    when (throwable) {
-        is BackendInterruptedException -> {
-            Timber.e(throwable, errorMessage)
-            throwable.localizedMessage?.let { activity.showSnackbar(it) }
-        }
-        is BackendException -> {
-            Timber.e(throwable, errorMessage)
-            showError(activity, throwable.localizedMessage!!, throwable)
-        }
-        else -> {
-            Timber.e(throwable, errorMessage)
-            showError(activity, throwable.toString(), throwable)
-        }
-    }
 }
 
 /**
@@ -262,65 +271,68 @@ fun Fragment.launchCatchingTask(
         requireActivity().runCatching(errorMessage, skipCrashReport = skipCrashReport) { block() }
     }
 
-fun showError(
-    context: Context,
-    msg: String,
+/**
+ * Displays an error dialog with title 'Error' and provided [message].
+ * May report the error when the dialog is dismissed
+ *
+ * @param message Message to display to user
+ * @param crashReportData Crash report data which may be reported when the dialog is dismissed.
+ */
+fun Context.showError(
+    message: String,
+    crashReportData: CrashReportData?,
 ) {
-    if (throwOnShowError) throw IllegalStateException("throwOnShowError: $msg")
+    crashReportData.throwIfDialogUnusable(message)
+
     Timber.i("Error dialog displayed")
+
+    val helpAction = crashReportData?.helpAction?.takeIf { it.canExecute(this) }
+
     try {
-        AlertDialog.Builder(context).show {
-            title(R.string.vague_error)
-            message(text = msg)
-            positiveButton(R.string.dialog_ok)
-        }
+        AlertDialog
+            .Builder(this)
+            .create {
+                title(R.string.vague_error)
+                message(text = message)
+                positiveButton(R.string.dialog_ok)
+                helpAction?.let { neutralButton(text = it.buttonText(this@showError)) }
+                if (crashReportData?.reportableException == true) {
+                    Timber.w("sending crash report on close")
+                    setOnDismissListener { crashReportData.sendCrashReport() }
+                }
+            }.apply {
+                // setup the help link. Link is non-null if neutralButton exists.
+                setOnShowListener {
+                    neutralButton?.setOnClickListener {
+                        lifecycle.coroutineScope.launch {
+                            if (helpAction!!.execute(this@showError)) dismiss()
+                        }
+                    }
+                }
+                setupEnterKeyHandler()
+                show()
+            }
     } catch (ex: BadTokenException) {
         // issue 12718: activity provided by `context` was not running
         Timber.w(ex, "unable to display error dialog")
+        crashReportData?.sendCrashReport()
     }
 }
 
-fun showError(
-    context: Context,
-    msg: String,
-    exception: Throwable,
-    crashReport: Boolean = true,
-    enableEnterKeyHandler: Boolean = false,
-) {
-    if (throwOnShowError) throw IllegalStateException("throwOnShowError: $msg", exception)
-    Timber.i("Error dialog displayed")
-    try {
-        AlertDialog.Builder(context).show(enableEnterKeyHandler = enableEnterKeyHandler) {
-            title(R.string.vague_error)
-            message(text = msg)
-            positiveButton(R.string.dialog_ok)
-            if (crashReport) {
-                Timber.w("sending crash report on close")
-                setOnDismissListener {
-                    CrashReportService.sendExceptionReport(
-                        exception,
-                        origin = context::class.java.simpleName,
-                    )
-                }
-            }
-        }
-    } catch (ex: BadTokenException) {
-        // issue 12718: activity provided by `context` was not running
-        Timber.w(ex, "unable to display error dialog")
-        if (crashReport) {
-            CrashReportService.sendExceptionReport(
-                exception,
-                origin = context::class.java.simpleName,
-            )
-        }
+/** The dialog's [Context] is wrapped (e.g. ContextThemeWrapper); walk the chain to find the activity. */
+internal tailrec fun Context.findAnkiActivity(): AnkiActivity? =
+    when (this) {
+        is AnkiActivity -> this
+        is ContextWrapper -> baseContext.findAnkiActivity()
+        else -> null
     }
-}
 
 /** In most cases, you'll want [AnkiActivity.withProgress]
  * instead. This lower-level routine can be used to integrate your own
  * progress UI.
  */
 suspend fun <T> Backend.withProgress(
+    progressContext: ProgressContext,
     extractProgress: ProgressContext.() -> Unit,
     updateUi: ProgressContext.() -> Unit,
     block: suspend CoroutineScope.() -> T,
@@ -328,7 +340,7 @@ suspend fun <T> Backend.withProgress(
     coroutineScope {
         val monitor =
             launch {
-                monitorProgress(this@withProgress, extractProgress, updateUi)
+                progressContext.monitorProgress(this@withProgress, extractProgress, updateUi)
             }
         try {
             block()
@@ -345,6 +357,7 @@ suspend fun <T> Backend.withProgress(
  * flashes of a dialog.
  */
 suspend fun <T> FragmentActivity.withProgress(
+    progressContext: ProgressContext = ProgressContext(),
     extractProgress: ProgressContext.() -> Unit,
     onCancel: ((Backend) -> Unit)? = { it.setWantsAbort() },
     @StringRes manualCancelButton: Int? = null,
@@ -364,6 +377,7 @@ suspend fun <T> FragmentActivity.withProgress(
         manualCancelButton = manualCancelButton,
     ) { dialog ->
         backend.withProgress(
+            progressContext = progressContext,
             extractProgress = extractProgress,
             updateUi = { updateDialog(dialog) },
         ) {
@@ -424,6 +438,7 @@ suspend fun <T> withProgressDialog(
                 setCancelable(onCancel != null)
                 if (manualCancelButton != null) {
                     setCancelable(false)
+                    setCanceledOnTouchOutside(false)
                     setButton(DialogInterface.BUTTON_NEGATIVE, context.getString(manualCancelButton)) { _, _ ->
                         Timber.i("Progress dialog cancelled via cancel button")
                         onCancel?.let { it() }
@@ -438,7 +453,9 @@ suspend fun <T> withProgressDialog(
                 }
             }
         // disable taps immediately
-        context.window.setFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        context.runOnUiThread {
+            context.window.setFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        }
         // reveal the dialog after 600ms
         var dialogIsOurs = false
         val dialogJob =
@@ -470,7 +487,7 @@ suspend fun <T> withProgressDialog(
         } finally {
             dialogJob.cancel()
             dismissDialogIfShowing(dialog)
-            context.window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            context.runOnUiThread { context.window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) }
             if (dialogIsOurs) {
                 AnkiDroidApp.instance.progressDialogShown = false
             }
@@ -493,12 +510,12 @@ private fun dismissDialogIfShowing(dialog: Dialog) {
  * [ProgressContext]. Calls updateUi() to update the UI with the extracted
  * progress.
  */
-private suspend fun monitorProgress(
+private suspend fun ProgressContext.monitorProgress(
     backend: Backend,
     extractProgress: ProgressContext.() -> Unit,
     updateUi: ProgressContext.() -> Unit,
 ) {
-    val state = ProgressContext(Progress.getDefaultInstance())
+    val state = this
     while (true) {
         state.progress =
             withContext(Dispatchers.IO) {
@@ -513,75 +530,56 @@ private suspend fun monitorProgress(
     }
 }
 
-/** Holds the current backend progress, and text/amount properties
+/**
+ * Holds the current backend progress, and text/amount properties
  * that can be written to in order to update the UI.
  */
 data class ProgressContext(
-    var progress: Progress,
-    var text: String = "",
-    /** If set, shows progress bar with a of b complete. */
-    var amount: Pair<Int, Int>? = null,
-)
-
-@Suppress("Deprecation") // ProgressDialog deprecation
-private fun ProgressContext.updateDialog(dialog: android.app.ProgressDialog) {
-    // ideally this would show a progress bar, but MaterialDialog does not support
-    // setting progress after starting with indeterminate progress, so we just use
-    // this for now
-    // this code has since been updated to ProgressDialog, and the above not rechecked
-    val progressText =
-        amount?.let {
-            " ${it.first}/${it.second}"
-        } ?: ""
+    var progress: Progress = Progress.getDefaultInstance(),
+    var text: String? = null,
+    /** If set, shows a progress bar with `current` of `max` complete. */
+    var amount: Amount? = null,
+    val formatAmount: (Amount) -> String = { (current, max) -> "$current/$max" },
+    /** Separator between [text] and [amount] */
+    val separator: String = " ",
+) {
     @Suppress("Deprecation") // ProgressDialog deprecation
-    dialog.setMessage(text + progressText)
-}
+    fun updateDialog(dialog: android.app.ProgressDialog) {
+        val message =
+            listOfNotNull(
+                text,
+                amount?.let { formatAmount(it) },
+            ).joinToString(separator)
+        dialog.setMessage(message)
+    }
 
-/**
- * If a one-way sync is not already required, confirm the user wishes to proceed.
- * If the user agrees, the schema is bumped and the routine will return true.
- * On false, calling routine should abort.
- */
-suspend fun AnkiActivity.userAcceptsSchemaChange(col: Collection): Boolean {
-    if (col.schemaChanged()) {
-        return true
+    companion object {
+        /**
+         * A [com.ichi2.anki.ProgressContext] which formats progress as bytes:
+         *
+         * `28 MB/141 MB`
+         */
+        fun ofBytes(context: Context) =
+            ProgressContext(
+                formatAmount = { (current, max) ->
+                    // replace spaces with NBSP so newlines are handled better
+                    val curStr = Formatter.formatShortFileSize(context, current).replace(' ', '\u00A0')
+                    val maxStr = Formatter.formatShortFileSize(context, max).replace(' ', '\u00A0')
+                    context.getString(R.string.progress_amount_bytes, curStr, maxStr)
+                },
+            )
     }
-    return suspendCoroutine { coroutine ->
-        AlertDialog.Builder(this).show {
-            message(text = col.tr.deckConfigWillRequireFullSync()) // generic message
-            positiveButton(R.string.dialog_ok) {
-                col.modSchemaNoCheck()
-                coroutine.resume(true)
-            }
-            negativeButton(R.string.dialog_cancel) { coroutine.resume(false) }
-            setOnCancelListener { coroutine.resume(false) }
-        }
-    }
-}
 
-/**
- * Returns whether we are allowed to change the schema.
- *
- * If changing the schema would require the next sync to be a full sync, and it's not already required, ask
- * the user whether or not they still allow the schema change.
- */
-suspend fun AnkiActivity.userAcceptsSchemaChange(): Boolean {
-    if (withCol { schemaChanged() }) {
-        return true
-    }
-    val hasAcceptedSchemaChange =
-        suspendCoroutine { coroutine ->
-            AlertDialog.Builder(this).show {
-                message(text = TR.deckConfigWillRequireFullSync().replace("\\s+".toRegex(), " "))
-                positiveButton(R.string.dialog_ok) { coroutine.resume(true) }
-                negativeButton(R.string.dialog_cancel) { coroutine.resume(false) }
-                setOnCancelListener { coroutine.resume(false) }
-            }
-        }
-    if (hasAcceptedSchemaChange) {
-        withCol { modSchemaNoCheck() }
-    }
-    return hasAcceptedSchemaChange
+    /**
+     * Represents a progress value and a maximum limit.
+     *
+     * @see ProgressContext
+     */
+    // values are 'Long' as this can represent bytes.
+    data class Amount(
+        val current: Long,
+        val max: Long,
+    )
 }
 
 /**
@@ -592,4 +590,216 @@ suspend fun AnkiActivity.userAcceptsSchemaChange(): Boolean {
 fun <T> CancellableContinuation<T>.ensureActive() {
     // we can't use .isActive here, or the exception would take precedence over a resumed exception
     if (isCancelled) throw CancellationException()
+}
+
+/**
+ * Displays an error dialog with title 'Error' and [throwable] data.
+ * May report the error when the dialog is dismissed
+ *
+ * @param throwable The exception to display to the user
+ * @param reportException If `true`, report the exception when the dialog is dismissed
+ */
+private fun Activity.showError(
+    throwable: Throwable,
+    reportException: Boolean = true,
+) = showError(throwable.toString(), throwable.toCrashReportData(context = this, reportException))
+
+/**
+ * Since AnkiBroadcastReceiver's `onReceiveBroadcast` methods is expected to finish quickly, this
+ * helper function is required to run a suspending function from an `onReceiveBroadcast` method.
+ * [AnkiBroadcastReceiver.goAsync] extends the lifetime of the `onReceiveBroadcast` method and tells
+ * the OS not to kill the process prematurely.
+ *
+ * Do not call [AnkiBroadcastReceiver.goAsync] directly before calling this function.
+ *
+ * @param timeout Just in case the block hangs. Cannot exceed 8 seconds, because an ANR may occur if
+ * an AnkiBroadcastReceiver's onReceiveBroadcast method runs for longer than 10 seconds.
+ * See [the docs](https://developer.android.com/reference/android/content/BroadcastReceiver#goAsync()).
+ * @param block The suspending function to run.
+ *
+ * @see AnkiBroadcastReceiver.goAsync
+ * @see AnkiBroadcastReceiver.onReceiveBroadcast
+ */
+fun AnkiBroadcastReceiver.runGloballyWithTimeout(
+    timeout: Duration,
+    block: suspend () -> Unit,
+) {
+    val pendingResult = goAsync()
+    if (pendingResult == null) {
+        // pendingResult should never be null, so this should never happen.
+        // According to the implementation of goAsync, if it is, that indicates goAsync was called twice for the same onReceiveBroadcast.
+        Timber.w("goAsync returned null, cannot run block")
+        CrashReportService.sendExceptionReport(
+            message =
+                "goAsync returned null for BroadcastReceiver: " +
+                    "This should never happen and indicates goAsync was called twice for the same onReceiveBroadcast",
+            origin = "CoroutineHelpers:BroadcastReceiver.runGloballyWithTimeout",
+        )
+        return
+    }
+
+    applicationScope.launch {
+        try {
+            withTimeout(minOf(timeout, 8.seconds)) {
+                block()
+            }
+        } catch (e: TimeoutCancellationException) {
+            Timber.w(e, "runGloballyWithTimeout timed out after $timeout")
+        } finally {
+            pendingResult.finish()
+        }
+    }
+}
+
+data class CrashReportData(
+    val exception: Throwable,
+    val origin: String,
+    val reportableException: Boolean,
+) {
+    /**
+     * Optional link to a help page regarding the error
+     *
+     * For example: https://docs.ankiweb.net/templates/errors.html#no-cloze-filter-on-cloze-notetype
+     * Or opening the deck options
+     */
+    val helpAction: HelpAction?
+        get() = HelpAction.from(exception)
+
+    fun shouldReportException(): Boolean {
+        if (!reportableException) return false
+        if (exception.isInvalidFsrsParametersException()) return false
+        if (exception.isDeckNotFoundInLimitsMapException()) return false
+        if (exception is BackendInvalidInputException && exception.message == "missing template") return false
+        return true
+    }
+
+    fun sendCrashReport() {
+        if (!shouldReportException()) {
+            Timber.i("skipped crash report due to further validation")
+            return
+        }
+        CrashReportService.sendExceptionReport(exception, origin)
+    }
+
+    /**
+     * Optional action to provide more information about an error
+     *
+     * Examples:
+     * - Open https://docs.ankiweb.net/templates/errors.html#no-cloze-filter-on-cloze-notetype
+     * - Open the deck options
+     */
+    sealed class HelpAction {
+        /** Label for the 'help' button on the error dialog. Defaults to "Help". */
+        open fun buttonText(context: Context): CharSequence = context.getString(R.string.help)
+
+        /** `false` hides the help button. */
+        open fun canExecute(context: Context): Boolean = true
+
+        /** Perform the action. @return whether the error dialog should be dismissed. */
+        abstract suspend fun execute(context: Context): Boolean
+
+        data class AnkiBackendLink(
+            val link: Uri,
+        ) : HelpAction() {
+            override suspend fun execute(context: Context): Boolean {
+                context.openUrl(link)
+                return false
+            }
+        }
+
+        /** Open the deck options for the current deck */
+        data object OpenDeckOptions : HelpAction() {
+            override suspend fun execute(context: Context): Boolean {
+                // if we're in the error dialog, we have no context of the deck which caused the exception
+                // assume it's the current deck
+                val openCurrentDeckOptions = DeckOptionsDestination.fromCurrentDeck()
+                context.startActivity(openCurrentDeckOptions.toIntent(context))
+                // dismiss the dialog - the user should have resolved the issue
+                return true
+            }
+        }
+
+        /** Opens 'Check Database' */
+        data object OpenCheckDatabase : HelpAction() {
+            override fun buttonText(context: Context): CharSequence = with(context) { TR.sentenceCase.checkDatabase }
+
+            override fun canExecute(context: Context): Boolean = context.findAnkiActivity() != null
+
+            override suspend fun execute(context: Context): Boolean {
+                Timber.i("Opening 'Check Database'")
+                context.findAnkiActivity()!!.showDatabaseErrorDialog(
+                    errorDialogType = DatabaseErrorDialogType.DIALOG_CONFIRM_DATABASE_CHECK,
+                )
+                return true
+            }
+        }
+
+        companion object {
+            fun from(e: Throwable): HelpAction? {
+                val link =
+                    try {
+                        (e as? BackendException)
+                            ?.getDesktopHelpPageLink(CollectionManager.getBackend())
+                            ?.toUri()
+                    } catch (e: Exception) {
+                        Timber.w(e)
+                        null
+                    }
+
+                if (link != null) return AnkiBackendLink(link)
+                if (e.isInvalidFsrsParametersException()) return OpenDeckOptions
+                if (e.isDeckNotFoundInLimitsMapException()) return OpenCheckDatabase
+
+                return null
+            }
+        }
+    }
+
+    companion object {
+        @UseContextParameter("context")
+        fun Throwable.toCrashReportData(
+            context: Context,
+            reportException: Boolean = true,
+        ) = CrashReportData(
+            exception = this,
+            // Appears as 'ManageNotetypes'
+            origin = context::class.java.simpleName,
+            reportableException = reportException,
+        )
+
+        /**
+         * If [throwOnShowError] is set, throws the exception from the crash report data
+         *
+         * So unit tests can fail if an unexpected exception is thrown
+         *
+         * Note: this occurs regardless of the status of [reportableException]
+         *
+         * @param message The message of the thrown [IllegalStateException]
+         * @throws IllegalStateException with [exception] as an innerException if the receiver
+         *  is non-null
+         */
+        fun CrashReportData?.throwIfDialogUnusable(message: String) {
+            if (!throwOnShowError) return
+            val message = "throwOnShowError: $message"
+            if (this == null) throw IllegalStateException(message)
+            throw IllegalStateException(message, exception)
+        }
+
+        private fun Throwable.isInvalidFsrsParametersException(): Boolean =
+            // `TR` may fail in an error-reporting context
+            try {
+                when (message) {
+                    // https://github.com/ankitects/anki/blob/f3b4284afbb38b894164cd4de3e7b690f2bc62a5/rslib/src/scheduler/fsrs/error.rs#L18
+                    "invalid params provided" -> true
+                    TR.deckConfigInvalidParameters() -> true
+                    else -> false
+                }
+            } catch (_: Throwable) {
+                false
+            }
+
+        @VisibleForTesting
+        internal fun Throwable.isDeckNotFoundInLimitsMapException(): Boolean =
+            this is BackendInvalidInputException && message == "deck not found in limits map"
+    }
 }

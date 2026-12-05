@@ -21,10 +21,10 @@ import android.content.res.Resources
 import androidx.annotation.VisibleForTesting
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.R
+import com.ichi2.anki.libanki.Card
+import com.ichi2.anki.libanki.Collection
 import com.ichi2.anki.servicelayer.LanguageHint
 import com.ichi2.anki.servicelayer.LanguageHintService.languageHint
-import com.ichi2.libanki.Card
-import com.ichi2.libanki.Collection
 import org.intellij.lang.annotations.Language
 import timber.log.Timber
 import java.util.regex.Matcher
@@ -238,7 +238,7 @@ class TypeAnswer(
          * @param txt The field text with the clozes
          * @param idx The index of the cloze to use
          * @return If the cloze strings are the same, return a single cloze string, otherwise, return
-         * a string with a comma-separeted list of strings with the correct index.
+         * a string with a comma-separated list of strings with the correct index.
          */
         @VisibleForTesting
         fun contentForCloze(
@@ -255,7 +255,7 @@ class TypeAnswer(
                 val colonColonIndex = groupOne.indexOf("::")
                 if (colonColonIndex > -1) {
                     // Cut out the hint.
-                    groupOne = groupOne.substring(0, colonColonIndex)
+                    groupOne = groupOne.take(colonColonIndex)
                 }
                 matches.add(groupOne)
             }

@@ -1,28 +1,24 @@
-/***************************************************************************************
- * Copyright (c) 2022 Ankitects Pty Ltd <http://apps.ankiweb.net>                       *
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+/*
+ * Copyright (c) 2022 Ankitects Pty Ltd <http://apps.ankiweb.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 
 package com.ichi2.anki
 
-import android.app.Activity.RESULT_OK
-import android.content.Context
-import android.content.SharedPreferences
-import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.edit
+import anki.collection.Progress
 import anki.sync.SyncAuth
 import anki.sync.SyncCollectionResponse
 import anki.sync.syncAuth
@@ -31,16 +27,12 @@ import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.dialogs.SyncErrorDialog
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.observability.ChangeManager.notifySubscribersAllValuesChanged
 import com.ichi2.anki.settings.Prefs
+import com.ichi2.anki.settings.enums.ShouldFetchMedia
 import com.ichi2.anki.snackbar.showSnackbar
-import com.ichi2.anki.ui.internationalization.toSentenceCase
+import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.worker.SyncMediaWorker
-import com.ichi2.libanki.ChangeManager.notifySubscribersAllValuesChanged
-import com.ichi2.libanki.createBackup
-import com.ichi2.libanki.fullUploadOrDownload
-import com.ichi2.libanki.syncCollection
-import com.ichi2.libanki.syncLogin
 import com.ichi2.preferences.VersatileTextWithASwitchPreference
 import com.ichi2.utils.NetworkUtils
 import com.ichi2.utils.dismissSafely
@@ -60,10 +52,6 @@ object SyncPreferences {
     const val CURRENT_SYNC_URI = "currentSyncUri"
     const val CUSTOM_SYNC_URI = "syncBaseUrl"
     const val CUSTOM_SYNC_ENABLED = CUSTOM_SYNC_URI + VersatileTextWithASwitchPreference.SWITCH_SUFFIX
-    const val CUSTOM_SYNC_CERTIFICATE = "customSyncCertificate"
-
-    // Used in the legacy schema path
-    const val HOSTNUM = "hostNum"
 }
 
 enum class ConflictResolution {
@@ -71,70 +59,32 @@ enum class ConflictResolution {
     FULL_UPLOAD,
 }
 
-data class SyncCompletion(
-    val isSuccess: Boolean,
-)
-
-interface SyncCompletionListener {
-    fun onMediaSyncCompleted(data: SyncCompletion)
-}
-
-fun DeckPicker.syncAuth(): SyncAuth? {
-    val preferences = this.sharedPrefs()
-
+fun syncAuth(): SyncAuth? {
     // Grab custom sync certificate from preferences (default is the empty string) and set it in CollectionManager
-    val currentSyncCertificate = preferences.getString(SyncPreferences.CUSTOM_SYNC_CERTIFICATE, "") ?: ""
+    val currentSyncCertificate = Prefs.customSyncCertificate ?: ""
     CollectionManager.updateCustomCertificate(currentSyncCertificate)
 
-    val resolvedEndpoint = getEndpoint(this)
+    val resolvedEndpoint = getEndpoint()
     return Prefs.hkey?.let {
         syncAuth {
             this.hkey = it
             if (resolvedEndpoint != null) {
                 this.endpoint = resolvedEndpoint
             }
+            this.ioTimeoutSecs = Prefs.networkTimeoutSecs
         }
     }
 }
 
-fun getEndpoint(context: Context): String? {
-    val preferences = context.sharedPrefs()
-    val currentEndpoint =
-        preferences.getString(SyncPreferences.CURRENT_SYNC_URI, null)?.ifEmpty {
-            null
-        }
+fun getEndpoint(): String? {
+    val currentEndpoint = Prefs.currentSyncUri?.ifEmpty { null }
     val customEndpoint =
-        if (preferences.getBoolean(SyncPreferences.CUSTOM_SYNC_ENABLED, false)) {
-            preferences.getString(SyncPreferences.CUSTOM_SYNC_URI, null)
+        if (Prefs.isCustomSyncEnabled) {
+            Prefs.customSyncUri
         } else {
             null
         }
     return currentEndpoint ?: customEndpoint
-}
-
-fun customSyncBase(preferences: SharedPreferences): String? =
-    if (preferences.getBoolean(SyncPreferences.CUSTOM_SYNC_ENABLED, false)) {
-        val uri = preferences.getString(SyncPreferences.CUSTOM_SYNC_URI, null)
-        if (uri.isNullOrEmpty()) {
-            null
-        } else {
-            uri
-        }
-    } else {
-        null
-    }
-
-suspend fun syncLogout(context: Context) {
-    val preferences = context.sharedPrefs()
-    preferences.edit {
-        remove("hkey")
-        remove("username")
-        remove(SyncPreferences.CURRENT_SYNC_URI)
-        remove(SyncPreferences.HOSTNUM)
-    }
-    withCol {
-        media.forceResync()
-    }
 }
 
 /**
@@ -144,67 +94,41 @@ suspend fun syncLogout(context: Context) {
  */
 fun isLoggedIn(): Boolean = !Prefs.hkey.isNullOrEmpty()
 
-fun millisecondsSinceLastSync(preferences: SharedPreferences) = TimeManager.time.intTimeMS() - preferences.getLong("lastSyncTime", 0)
+fun millisecondsSinceLastSync() = TimeManager.time.intTimeMS() - Prefs.lastSyncTime
 
 fun DeckPicker.handleNewSync(
     conflict: ConflictResolution?,
     syncMedia: Boolean,
 ) {
-    val auth = this.syncAuth() ?: return
+    val auth = syncAuth() ?: return
     val deckPicker = this
     launchCatchingTask {
         try {
-            when (conflict) {
-                ConflictResolution.FULL_DOWNLOAD -> handleDownload(deckPicker, auth, deckPicker.mediaUsnOnConflict)
-                ConflictResolution.FULL_UPLOAD -> handleUpload(deckPicker, auth, deckPicker.mediaUsnOnConflict)
-                null -> {
-                    handleNormalSync(deckPicker, auth, syncMedia)
-                }
-            }
-        } catch (exc: BackendSyncException.BackendSyncAuthFailedException) {
-            // auth failed; log out
-            updateLogin("", "")
-            throw exc
-        }
-        withCol { notetypes.clearCache() }
-        notifySubscribersAllValuesChanged(deckPicker)
-        setLastSyncTimeToNow()
-        refreshState()
-    }
-}
-
-fun MyAccount.handleNewLogin(
-    username: String,
-    password: String,
-    resultLauncher: ActivityResultLauncher<String>,
-) {
-    val endpoint = getEndpoint(this)
-    launchCatchingTask {
-        val auth =
             try {
-                withProgress(
-                    extractProgress = {
-                        text = getString(R.string.sign_in)
-                    },
-                    onCancel = ::cancelSync,
-                ) {
-                    withCol {
-                        syncLogin(username, password, endpoint)
+                when (conflict) {
+                    ConflictResolution.FULL_DOWNLOAD -> handleDownload(deckPicker, auth, deckPicker.mediaUsnOnConflict)
+                    ConflictResolution.FULL_UPLOAD -> handleUpload(deckPicker, auth, deckPicker.mediaUsnOnConflict)
+                    null -> {
+                        handleNormalSync(deckPicker, auth, syncMedia)
                     }
                 }
             } catch (exc: BackendSyncException.BackendSyncAuthFailedException) {
-                // auth failed; clear out login details
+                // auth failed; log out
                 updateLogin("", "")
                 throw exc
             }
-        updateLogin(username, auth.hkey)
-        setResult(RESULT_OK)
-        MyAccount.checkNotificationPermission(this@handleNewLogin, resultLauncher)
-        finish()
+            withCol { notetypes.clearCache() }
+            notifySubscribersAllValuesChanged(deckPicker)
+            refreshState()
+        } finally {
+            // Always update last sync time to prevent infinite retry loops
+            // when sync fails (e.g., collection too large). See issue #19776
+            setLastSyncTimeToNow()
+        }
     }
 }
 
-private fun updateLogin(
+fun updateLogin(
     username: String,
     hkey: String,
 ) {
@@ -235,15 +159,13 @@ private suspend fun handleNormalSync(
             manualCancelButton = R.string.dialog_cancel,
         ) {
             withCol {
-                syncCollection(auth2, media = false) // media is synced by SyncMediaWorker
+                syncCollection(auth2, syncMedia = false) // media is synced by SyncMediaWorker
             }
         }
 
-    if (output.hasNewEndpoint()) {
+    if (output.hasNewEndpoint() && output.newEndpoint.isNotEmpty()) {
         Timber.i("sync endpoint updated")
-        deckPicker.sharedPrefs().edit {
-            putString(SyncPreferences.CURRENT_SYNC_URI, output.newEndpoint)
-        }
+        Prefs.currentSyncUri = output.newEndpoint
         auth2 =
             syncAuth {
                 this.hkey = auth.hkey
@@ -295,9 +217,11 @@ private suspend fun handleNormalSync(
 
 private fun fullDownloadProgress(title: String): ProgressContext.() -> Unit =
     {
-        if (progress.hasFullSync()) {
-            text = title
-            amount = progress.fullSync.run { Pair(transferred, total) }
+        fun Progress.FullSync.toAmount() = ProgressContext.Amount(transferred.toLong(), total.toLong())
+
+        text = title
+        if (progress.hasFullSync() && progress.fullSync.total > 0) {
+            amount = progress.fullSync.toAmount()
         }
     }
 
@@ -308,8 +232,10 @@ private suspend fun handleDownload(
 ) {
     Timber.i("Sync: Full collection download requested")
     deckPicker.withProgress(
+        progressContext = ProgressContext.ofBytes(context = deckPicker).copy(separator = "\n"),
         extractProgress = fullDownloadProgress(TR.syncDownloadingFromAnkiweb()),
         onCancel = ::cancelSync,
+        manualCancelButton = R.string.dialog_cancel,
     ) {
         withCol {
             try {
@@ -341,8 +267,10 @@ private suspend fun handleUpload(
 ) {
     Timber.i("Sync: Full collection upload requested")
     deckPicker.withProgress(
+        progressContext = ProgressContext.ofBytes(context = deckPicker).copy(separator = "\n"),
         extractProgress = fullDownloadProgress(TR.syncUploadingToAnkiweb()),
         onCancel = ::cancelSync,
+        manualCancelButton = R.string.dialog_cancel,
     ) {
         withCol {
             close(downgrade = false, forFullSync = true)
@@ -372,12 +300,10 @@ fun cancelMediaSync(backend: Backend) {
  * * Only if unmetered
  * * Never
  */
-fun DeckPicker.shouldFetchMedia(preferences: SharedPreferences): Boolean {
-    val always = getString(R.string.sync_media_always_value)
-    val onlyIfUnmetered = getString(R.string.sync_media_only_unmetered_value)
-    val shouldFetchMedia = preferences.getString(getString(R.string.sync_fetch_media_key), always)
-    return shouldFetchMedia == always ||
-        (shouldFetchMedia == onlyIfUnmetered && !NetworkUtils.isActiveNetworkMetered())
+fun shouldFetchMedia(): Boolean {
+    val shouldFetchMedia = Prefs.shouldFetchMedia
+    return shouldFetchMedia == ShouldFetchMedia.ALWAYS ||
+        (shouldFetchMedia == ShouldFetchMedia.ONLY_UNMETERED && !NetworkUtils.isActiveNetworkMetered())
 }
 
 suspend fun monitorMediaSync(deckPicker: DeckPicker) {
@@ -389,7 +315,7 @@ suspend fun monitorMediaSync(deckPicker: DeckPicker) {
         withContext(Dispatchers.Main) {
             AlertDialog
                 .Builder(deckPicker)
-                .setTitle(TR.syncMediaLogTitle().toSentenceCase(deckPicker, R.string.sentence_sync_media_log))
+                .setTitle(with(deckPicker) { TR.sentenceCase.mediaSyncLog })
                 .setMessage("")
                 .setPositiveButton(R.string.dialog_continue) { _, _ ->
                     scope.cancel()
@@ -451,26 +377,6 @@ fun DeckPicker.showSyncLogMessage(
     }
 }
 
-fun Context.setLastSyncTimeToNow() {
-    sharedPrefs().edit {
-        putLong("lastSyncTime", TimeManager.time.intTimeMS())
-    }
-}
-
-fun joinSyncMessages(
-    dialogMessage: String?,
-    syncMessage: String?,
-): String? {
-    // If both strings have text, separate them by a new line, otherwise return whichever has text
-    return if (!dialogMessage.isNullOrEmpty() && !syncMessage.isNullOrEmpty()) {
-        """
-        $dialogMessage
-        
-        $syncMessage
-        """.trimIndent()
-    } else if (!dialogMessage.isNullOrEmpty()) {
-        dialogMessage
-    } else {
-        syncMessage
-    }
+fun setLastSyncTimeToNow() {
+    Prefs.lastSyncTime = TimeManager.time.intTimeMS()
 }

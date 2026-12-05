@@ -6,52 +6,29 @@
  ~    Instructions for this are available here: https://github.com/ankidroid/Anki-Android/wiki/Translating-AnkiDroid. 
  ~    You may also find the documentation on contributing to Anki useful: https://github.com/ankidroid/Anki-Android/wiki/Contributing   
  ~ 
- ~ Copyright (c) 2009 Andrew <andrewdubya@gmail> 
- ~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com> 
- ~ Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com> 
- ~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com> 
- ~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com> 
- ~ This program is free software; you can redistribute it and/or modify it under 
- ~ the terms of the GNU General Public License as published by the Free Software 
- ~ Foundation; either version 3 of the License, or (at your option) any later 
- ~ version. 
- ~ 
- ~ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
- ~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A 
- ~ PARTICULAR PURPOSE. See the GNU General Public License for more details. 
- ~ 
- ~ You should have received a copy of the GNU General Public License along with 
- ~ this program.  If not, see <http://www.gnu.org/licenses/>. 
+ ~ SPDX-License-Identifier: GPL-3.0-or-later
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
  -->
  
 <!--
-~ Copyright (c) 2009 Andrew <andrewdubya@gmail>
-~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
-~ Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
-~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
-~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
-~
-~ This program is free software; you can redistribute it and/or modify it under
-~ the terms of the GNU General Public License as published by the Free Software
-~ Foundation; either version 3 of the License, or (at your option) any later
-~ version.
-~
-~ This program is distributed in the hope that it will be useful, but WITHOUT ANY
-~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-~ PARTICULAR PURPOSE. See the GNU General Public License for more details.
-~
-~ You should have received a copy of the GNU General Public License along with
-~ this program.  If not, see <http://www.gnu.org/licenses/>.
--->
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
+  -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="check_db_title">Kiểm tra CSDL?</string>
-    <string name="check_db_warning">Có thể hơi lâu</string>
-    <string name="contextmenu_deckpicker_delete_deck" maxLength="28">Xoá bộ thẻ</string>
+    <string name="check_db_warning">This may take a long time. Proceed?</string>
     <string name="delete_deck_title">Xoá bộ thẻ?</string>
     <plurals name="delete_deck_message">
         <item quantity="other">Xoá tất cả thẻ trong %1$s? Bộ thẻ này đang chứa %2$d thẻ</item>
     </plurals>
-    <string name="delete_cram_deck_message">Delete filtered deck %s and send all cards back to their original decks?</string>
+    <string name="delete_cram_deck_message">Xoá bộ thẻ lọc %s và chuyển tất cả thẻ về các bộ thẻ gốc?</string>
     <string name="no_tts_available_message">Không có ngôn ngữ chuyển-văn-bản-thành-lời</string>
     <string name="tts_no_tts">Đừng phát âm</string>
     <string name="reposition_card_not_new_error">Chỉ thẻ mới có thể được định vị lại</string>
@@ -62,7 +39,7 @@
     <string name="answering_error_title">Lỗi cơ sở dữ liệu</string>
     <string name="answering_error_message">Ghi vào bộ sưu tập không thành công. Cơ sở dữ liệu có thể bị hỏng hoặc có thể không có đủ dung lượng trống.\n\nNếu điều này xảy ra thường xuyên hơn, hãy thử kiểm tra cơ sở dữ liệu, sửa chữa bộ sưu tập hoặc khôi phục nó từ bản sao lưu. Chạm vào “tùy chọn” cho điều đó. \n\Hoặc nó cũng có thể là lỗi AnkiDroid; vui lòng thông báo lỗi để chúng tôi có thể kiểm tra điều này.</string>
     <string name="answering_error_report">Báo cáo lỗi</string>
-    <string name="storage_full_message">There is not enough free storage space to open AnkiDroid. Free up some space to continue.</string>
+    <string name="storage_full_message">Không đủ dung lượng trống để mở AnkiDroid. Hãy giải phóng thêm bộ nhớ để tiếp tục.</string>
     <string name="repair_deck_dialog">Bạn có thực sự muốn sửa chữa cơ sở dữ liệu? \n\nTrước khi bắt đầu, một bản sao sẽ được tạo trong thư mục con \"%s\".</string>
     <string name="intent_aedict_empty">Danh mục \"mặc định\" rỗng</string>
     <string name="intent_aedict_category">Để thêm thẻ vào AnkiDroid, hãy xoá toàn bộ danh mục Notepad hoặc thêm danh mục tên \"mặc định\"</string>
@@ -71,7 +48,7 @@
     <string name="custom_study_forgotten">Ôn lại các thẻ đã quên trong x ngày trước:</string>
     <string name="custom_study_ahead">Ôn tập trước x ngày:</string>
     <string name="custom_study_preview">Xem trước thẻ mới được thêm vào x ngày trước:</string>
-    <string name="custom_study_tags">Select x cards from the deck:</string>
+    <string name="custom_study_tags">Chọn x thẻ từ bộ thẻ:</string>
     <string name="storage_full_title">Bộ nhớ đầy</string>
     <string name="storage_almost_full_title">Bộ nhớ gần đầy</string>
     <string name="no_space_to_downgrade_title" tools:ignore="UnusedResources">Không có không gian</string>
@@ -81,11 +58,14 @@
     <string name="restore_backup_choose_another">Chọn cái khác</string>
     <string name="dialog_cancel">Huỷ</string>
     <string name="dialog_ok">OK</string>
+    <string name="dialog_add" comment="Positive dialog action button label to add \'something\'">Add</string>
+    <string name="restore">Restore</string>
     <string name="dialog_confirm" tools:ignore="UnusedResources">Xác nhận</string>
     <string name="dialog_no">Không</string>
     <string name="dialog_yes">Đồng ý</string>
     <string name="dialog_keep">Giữ</string>
     <string name="dialog_remove">Loại bỏ</string>
+    <string name="dialog_exit" comment="Label for a button which will exit/finish the current screen">Exit</string>
     <string name="dialog_continue">Tiếp tục</string>
     <string name="dialog_processing">Đang xử lý&#8230;</string>
     <string name="dialog_positive_create" comment="Create a new collection, probably erasing the previous one, may be necessary in case of error.">Tạo</string>
@@ -100,8 +80,7 @@
     <string name="dialog_invalid_custom_certificate_title">Lỗi phân tích chứng chỉ</string>
     <string name="dialog_updated_custom_certificate">Chứng chỉ đã được cập nhật</string>
     <!-- Media checking -->
-    <string name="check_media_title">Kiểm tra tệp đa phương tiện?</string>
-    <string name="check_media_warning">Có thể hơi lâu với các bộ sưu tập đa phương tiện lớn</string>
+    <string name="check_media_warning">This may take a long time with large media collections. Proceed?</string>
     <string name="check_media_message">Đang kiểm tra tệp đa phương tiện&#8230;</string>
     <string name="check_media_adding_missing_tag">Adding tags&#8230;</string>
     <string name="check_media_tags_added">Tags added</string>
@@ -121,9 +100,9 @@
     <string name="multimedia_editor_failed">Không mở được Trình chỉnh sửa Đa phương tiện</string>
     <!-- Multimedia - Audio View -->
     <string name="multimedia_editor_audio_permission_denied">Quyền ghi âm bị từ chối</string>
+    <string name="permission_denied">Permission denied</string>
+    <string name="recording_permission_denied_message">Microphone permission is necessary for the “Record voice” feature. Please grant it in the app settings.</string>
     <!-- Database Integrity Check -->
-    <string name="integrity_check_startup_title">AnkiDroid đã cập nhật</string>
-    <string name="integrity_check_startup_content">AnkiDroid đã được nâng cấp. Bản nâng cấp này bao gồm các bản sửa lỗi cho các sự cố cơ sở dữ liệu có thể xảy ra và chúng tôi khuyên bạn nên chạy kiểm tra cơ sở dữ liệu ngay bây giờ.</string>
     <string name="integrity_check_continue_anyway">Vẫn tiếp tục</string>
     <string name="integrity_check_insufficient_space">Kiểm tra Cơ sở dữ liệu sử dụng một lượng lớn dung lượng lưu trữ tạm thời.\n\nBạn nên có ít nhất %s dung lượng trống trên thiết bị của mình trước khi tiếp tục.</string>
     <string name="integrity_check_insufficient_space_extra_content">\n\nBạn hiện có %s trống.</string>
@@ -144,7 +123,7 @@
     <string name="error_deleting_image">Lỗi khi xóa hình ảnh</string>
     <string name="failed_to_apply_background_image">Không áp dụng được hình nền %s</string>
     <string name="background_image_too_large">Ảnh nền bộ chọn thẻ quá lớn</string>
-    <string name="image_max_size_allowed" comment="Consider keeping the unbreakable space after the digit">Maximum image size %d MB allowed</string>
+    <string name="image_max_size_allowed" comment="Consider keeping the unbreakable space after the digit">Kích thước ảnh tối đa được phép là %d MB</string>
     <string name="image_dimensions_too_large">Kích thước ảnh quá lớn (%1$d × %2$d)</string>
     <!-- Global Intent handler -->
     <!-- Also used by Card Browser, not renaming to save translators effort -->
@@ -176,15 +155,15 @@
     <string name="help_item_facebook">Facebook</string>
     <string name="help_item_twitter">Twitter</string>
     <string name="help_title_privacy">Privacy</string>
-    <string name="help_item_ankidroid_privacy_policy">AnkiDroid Privacy Policy</string>
-    <string name="help_item_ankiweb_privacy_policy">AnkiWeb Privacy Policy</string>
-    <string name="help_item_ankiweb_terms_and_conditions">AnkiWeb Terms and Conditions</string>
+    <string name="help_item_ankidroid_privacy_policy">Chính sách quyền riêng tư của AnkiDroid</string>
+    <string name="help_item_ankiweb_privacy_policy">Chính sách quyền riêng tư của AnkiWeb</string>
+    <string name="help_item_ankiweb_terms_and_conditions">Điều khoản và điều kiện của AnkiWeb</string>
     <string name="help_title_send_exception">Gửi báo cáo khắc phục sự cố</string>
     <string name="help_dialog_exception_report_debounce">Báo cáo đã được gửi</string>
     <string name="help_dialog_exception_report_sent">Báo cáo đã được gửi!</string>
     <!--Sync-->
     <plurals name="sync_automatic_sync_needs_more_time">
-        <item quantity="other" comment="Consider keeping the unbreakable space after the digit">An automatic sync may be triggered in %d seconds</item>
+        <item quantity="other" comment="Consider keeping the unbreakable space after the digit">Đồng bộ tự động có thể được kích hoạt sau %d giây</item>
     </plurals>
     <string name="metered_sync_data_warning">Nhà cung cấp dịch vụ internet của bạn có thể tính phí cho việc sử dụng dữ liệu.</string>
     <string name="deck_picker_new">Số thẻ mới trong bộ thẻ của ngày hôm nay</string>
@@ -197,8 +176,6 @@
     <string name="import_deck_package">Deck package (.apkg)</string>
     <string name="import_collection_package">Collection package (.colpkg)</string>
     <string name="import_csv">Tệp văn bản (.txt, .csv)</string>
-    <!-- Deck selection dialog -->
-    <string name="cannot_create_subdeck_for_all_decks">Bạn không thể tạo một bộ thẻ con cho tất cả các bộ thẻ</string>
     <!-- scoped storage -->
     <string name="backup_your_collection">Sao lưu bộ sưu tập của bạn</string>
     <string name="backup_collection_message">Bạn đã không sao lưu bộ sưu tập của mình trong một thời gian. Bạn nên làm điều này ngay bây giờ để tránh mất dữ liệu</string>
@@ -207,13 +184,11 @@
     <string name="button_backup_later" comment="dismiss the \'Backup\' dialog for around 2 weeks">Để sau</string>
     <string name="button_do_not_show_again" comment="permanently dismisses a dialog">Không hiển thị lại</string>
     <string name="dismiss_backup_warning_title">Cảnh báo mất dữ liệu</string>
-    <string name="dismiss_backup_warning_new_user">Due to Android privacy changes, your data and automated backups will be deleted from your phone if the app is uninstalled</string>
-    <string name="dismiss_backup_warning_upgrade">Due to Android privacy changes, your data and automated backups will be inaccessible if the app is uninstalled</string>
-    <string name="deck_already_exists">Bộ thẻ đã tồn tại</string>
-    <string name="empty_deck_name">Tên bộ thẻ không được để trống</string>
+    <string name="dismiss_backup_warning_new_user">Do các thay đổi về quyền riêng tư của Android, dữ liệu và bản sao lưu tự động của bạn sẽ bị xoá khỏi điện thoại nếu ứng dụng bị gỡ cài đặt</string>
+    <string name="dismiss_backup_warning_upgrade">Do các thay đổi về quyền riêng tư của Android, dữ liệu và bản sao lưu tự động của bạn sẽ không thể truy cập được nếu ứng dụng bị gỡ cài đặt.</string>
     <string name="create_deck_numeric_hint">If you have deck ordering issues (e.g. ‘10’ appears before ‘2’), replace ‘2’ with ‘02’</string>
     <!-- Set Due Date -->
-    <string name="set_due_date_match_interval" comment="when setting a card\'s due date, this checkbox also changes the interval of the card">Set interval to same value</string>
+    <string name="set_due_date_match_interval" comment="when setting a card\'s due date, this checkbox also changes the interval of the card">Đặt chu kỳ cùng một giá trị</string>
     <plurals name="set_due_date_single_day_label" comment="a date control is provided afterwards">
         <item quantity="other">Hiện thẻ trong</item>
     </plurals>
@@ -224,7 +199,7 @@
         <item quantity="other">ngày</item>
     </plurals>
     <plurals name="set_due_date_current_interval">
-        <item quantity="other">Current interval: %d days</item>
+        <item quantity="other">Chu kỳ hiện tại: %d ngày</item>
     </plurals>
     <string name="range_delimiter" comment="Placed between two input boxes to denote a range">–</string>
     <string name="set_due_date_range_start" comment="\'Set Due Date\' may change the due date of a card to a random number of days in the future. This labels the \'minimum\' value of this range (inclusive)">Từ</string>
@@ -246,4 +221,32 @@
     <string name="tts_error_dialog_reason_text">Công cụ chuyển văn bản thành giọng nói <b>%1$s</b> không hỗ trợ ngôn ngữ sau: <b>%2$s</b></string>
     <string name="tts_error_dialog_change_button_text">Thay đổi công cụ</string>
     <string name="tts_error_dialog_supported_voices_button_text">Tùy chọn giọng nói</string>
+    <!-- import_cache_error_resolutions -->
+    <string name="import_error_resolution_try_again">Re-import the file</string>
+    <string name="import_error_resolution_free_up_space">Ensure there is sufficient free space on your device</string>
+    <string name="import_error_resolution_check_internet">Ensure you are connected to the internet</string>
+    <string name="import_error_resolution_copy_to_device">Copy the file to your device and try again with the local file</string>
+    <string name="import_error_resolution_select_file">Open the file using your device’s file browser app</string>
+    <!-- Post-login dialog -->
+    <string name="login_successful">Login successful</string>
+    <string name="sync_now">Sync now?</string>
+    <!--Change Note Type Dialog Fragment-->
+    <string name="card_numbers_unchanged">Card numbers will remain unchanged</string>
+    <!-- Subset of TR.changeNotetypeToFromCloze -->
+    <string name="extra_cloze_deletions_removed">If changing to a regular note type, and there are more cloze deletions than available card templates, any extra cards will be removed.</string>
+    <string name="different_note_types_selected">Please select notes from only one notetype.</string>
+    <string name="error_no_changes_to_save">No changes to save</string>
+    <string name="choose_color">Choose color</string>
+    <!-- Special Fields -->
+    <string name="standard_fields_tab_header" comment="Tab header for inserting non-special fields: {{Front}}">Fields</string>
+    <string name="special_fields_tab_header" comment="Tab header for inserting special fields: {{Deck}}">Special</string>
+    <string name="special_field_example_suffix"><![CDATA[: ‘<b>%1$s</b>’]]></string>
+    <string name="special_field_front_side_help">The front template content. Audio is not automatically played</string>
+    <string name="special_field_deck_help" comment="%s: either blank or \' %s\'">The full deck of the card, including parent decks%s</string>
+    <string name="special_field_subdeck_help" comment="%s: either blank or \' %s\'">The current deck of the card, excluding parent decks%s</string>
+    <string name="special_field_flag_help">Outputs ‘%1$s’, where %2$s is the flag code (%3$s\–%4$s\)</string>
+    <string name="special_field_tags_help" comment="%s: either blank or \' %s\'">The tags of the note%s</string>
+    <string name="special_field_card_id_help" comment="%s: either blank or \' %s\'">The ID of the card%s</string>
+    <string name="special_field_card_help" comment="%s: either blank or \' %s\'">The name of the card template%s</string>
+    <string name="special_field_type_help" comment="%s: either blank or \' %s\'">The name of the note type%s</string>
 </resources>

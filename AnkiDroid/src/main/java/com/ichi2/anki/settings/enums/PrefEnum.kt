@@ -15,6 +15,13 @@
  */
 package com.ichi2.anki.settings.enums
 
+import androidx.annotation.StringRes
+
+/**
+ * An enum representing the possible values of a Preference.
+ */
 interface PrefEnum {
-    val entryValue: String
+    /** The resource ID of a constant that corresponds to the preference string value. */
+    @get:StringRes
+    val entryResId: Int
 }

@@ -25,9 +25,11 @@ import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.launchCatchingTask
 import com.ichi2.anki.observability.undoableOp
 import com.ichi2.anki.services.BootService.Companion.scheduleNotification
+import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.utils.CollectionPreferences
 import com.ichi2.preferences.NumberRangePreferenceCompat
 import com.ichi2.preferences.SliderPreference
+import com.ichi2.widget.DayRolloverAlarm
 import timber.log.Timber
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
@@ -85,6 +87,7 @@ suspend fun setDayOffset(
     undoableOp {
         setPreferences(newPrefs)
     }
-    scheduleNotification(TimeManager.time, context)
+    if (!Prefs.newReviewRemindersEnabled) scheduleNotification(TimeManager.time, context)
+    DayRolloverAlarm.scheduleNext(context)
     Timber.i("set day offset: '%d'", hours)
 }

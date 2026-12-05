@@ -1,69 +1,81 @@
-/****************************************************************************************
- * Copyright (c) 2018 Mike Hardy <mike@mikehardy.net>                                   *
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+/*
+ * Copyright (c) 2018 Mike Hardy <mike@mikehardy.net>
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 
 package com.ichi2.anki
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.Resources
 import android.os.Looper
 import android.widget.TextView
 import androidx.annotation.CallSuper
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
-import androidx.sqlite.db.SupportSQLiteOpenHelper
-import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import anki.collection.OpChanges
 import com.ichi2.anki.CollectionManager.CollectionOpenFailure
+import com.ichi2.anki.RobolectricTest.CollectionStorageMode.IN_MEMORY_NO_FOLDERS
+import com.ichi2.anki.RobolectricTest.CollectionStorageMode.IN_MEMORY_WITH_MEDIA
+import com.ichi2.anki.RobolectricTest.CollectionStorageMode.ON_DISK
+import com.ichi2.anki.common.annotations.UseContextParameter
+import com.ichi2.anki.common.preferences.sharedPrefs
+import com.ichi2.anki.common.time.MockTime
 import com.ichi2.anki.common.time.TimeManager
 import com.ichi2.anki.dialogs.DialogHandler
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.libanki.Card
+import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.Note
+import com.ichi2.anki.libanki.NotetypeJson
+import com.ichi2.anki.libanki.testutils.AnkiTest
+import com.ichi2.anki.libanki.testutils.InMemoryCollectionManager
+import com.ichi2.anki.libanki.testutils.InMemoryCollectionManagerWithMediaFolder
+import com.ichi2.anki.libanki.testutils.TestCollectionManager
+import com.ichi2.anki.observability.ChangeManager
+import com.ichi2.anki.observability.undoableOp
 import com.ichi2.compat.customtabs.CustomTabActivityHelper
-import com.ichi2.libanki.Card
-import com.ichi2.libanki.ChangeManager
-import com.ichi2.libanki.Collection
-import com.ichi2.libanki.NotetypeJson
-import com.ichi2.libanki.Storage
 import com.ichi2.testutils.AndroidTest
-import com.ichi2.testutils.MockTime
-import com.ichi2.testutils.TaskSchedulerRule
-import com.ichi2.testutils.TestClass
+import com.ichi2.testutils.ProductionCollectionManager
 import com.ichi2.testutils.common.FailOnUnhandledExceptionRule
 import com.ichi2.testutils.common.IgnoreFlakyTestsInCIRule
 import com.ichi2.testutils.filter
-import com.ichi2.utils.InMemorySQLiteOpenHelperFactory
+import com.ichi2.testutils.grantPermissions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import net.ankiweb.rsdroid.BackendException
 import net.ankiweb.rsdroid.testing.RustBackendLoader
-import org.hamcrest.Matcher
 import org.hamcrest.MatcherAssert
 import org.hamcrest.Matchers
 import org.json.JSONException
 import org.junit.After
 import org.junit.Assert
-import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
+import org.junit.rules.TemporaryFolder
 import org.junit.rules.TestName
 import org.robolectric.Robolectric
 import org.robolectric.Shadows
@@ -77,7 +89,7 @@ import timber.log.Timber
 import kotlin.test.assertNotNull
 
 open class RobolectricTest :
-    TestClass,
+    AnkiTest,
     AndroidTest {
     @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
     private fun Any.wait(timeMs: Long) = (this as Object).wait(timeMs)
@@ -88,12 +100,7 @@ open class RobolectricTest :
         controllersForCleanup.add(controller)
     }
 
-    protected open fun useInMemoryDatabase(): Boolean = true
-
-    @get:Rule
-    val taskScheduler = TaskSchedulerRule()
-
-    /** Allows [com.ichi2.testutils.Flaky] to annotate tests in subclasses */
+    /** Allows [com.ichi2.testutils.common.Flaky] to annotate tests in subclasses */
     @get:Rule
     val ignoreFlakyTests = IgnoreFlakyTestsInCIRule()
 
@@ -105,6 +112,26 @@ open class RobolectricTest :
 
     @get:Rule
     val timeoutRule: TimeoutRule = TimeoutRule.seconds(60)
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    override val collectionManager: TestCollectionManager by lazy {
+        when (getCollectionStorageMode()) {
+            ON_DISK -> ProductionCollectionManager as TestCollectionManager
+            // tempFolder.newFolder() requires `lazy { }`
+            IN_MEMORY_WITH_MEDIA -> InMemoryCollectionManagerWithMediaFolder(tempFolder.newFolder())
+            IN_MEMORY_NO_FOLDERS -> InMemoryCollectionManager()
+        }
+    }
+
+    protected open fun getCollectionStorageMode(): CollectionStorageMode = IN_MEMORY_NO_FOLDERS
+
+    protected enum class CollectionStorageMode {
+        IN_MEMORY_NO_FOLDERS,
+        IN_MEMORY_WITH_MEDIA,
+        ON_DISK,
+    }
 
     @Before
     @CallSuper
@@ -121,7 +148,7 @@ open class RobolectricTest :
                 // W/ShadowLegacyPath: android.graphics.Path#op() not supported yet.
                 .filter("^(?!(W/ShadowLegacyPath|D/LifecycleMonitor)).*$")
 
-        ChangeManager.clearSubscribers()
+        ChangeManager.resetForTesting()
 
         validateRunWithAnnotationPresent()
 
@@ -138,8 +165,6 @@ open class RobolectricTest :
 
         maybeSetupBackend()
 
-        Storage.setUseInMemory(useInMemoryDatabase())
-
         // Reset static variable for custom tabs failure.
         CustomTabActivityHelper.resetFailed()
 
@@ -148,17 +173,10 @@ open class RobolectricTest :
 
         // BUG: We do not reset the MetaDB
         MetaDB.closeDB()
+
+        // https://github.com/ankidroid/Anki-Android/pull/19004#discussion_r2739833965
+        grantPermissions(Manifest.permission.INTERNET)
     }
-
-    protected open fun useLegacyHelper(): Boolean = false
-
-    protected fun getHelperFactory(): SupportSQLiteOpenHelper.Factory =
-        if (useInMemoryDatabase()) {
-            Timber.w("Using in-memory database for test. Collection should not be re-opened")
-            InMemorySQLiteOpenHelperFactory()
-        } else {
-            FrameworkSQLiteOpenHelperFactory()
-        }
 
     @After
     @CallSuper
@@ -175,6 +193,11 @@ open class RobolectricTest :
             }
         }
         controllersForCleanup.clear()
+
+        if (AnkiDroidApp.sharedPreferencesTestingOverride != null) {
+            Timber.w("AnkiDroidApp SharedPrefs test override was not reset to null! Setting it to null.")
+            AnkiDroidApp.sharedPreferencesTestingOverride = null
+        }
 
         try {
             if (CollectionManager.isOpenUnsafe()) {
@@ -244,57 +267,14 @@ open class RobolectricTest :
         return messageViewWithinDialog?.text?.toString()
     }
 
-    // Robolectric needs a manual advance with the new PAUSED looper mode
     companion object {
-        private var mBackground = true
-
-        // Robolectric needs a manual advance with the new PAUSED looper mode
+        // Robolectric needs a manual advance in PAUSED looper mode
         fun advanceRobolectricLooper() {
-            if (!mBackground) {
-                return
-            }
             Shadows.shadowOf(Looper.getMainLooper()).runToEndOfTasks()
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            Shadows.shadowOf(Looper.getMainLooper()).runToEndOfTasks()
-        }
-
-        /**
-         * * Causes all of the [Runnable]s that have been scheduled to run while advancing the clock to the start time of the last scheduled Runnable.
-         * * Executes all posted tasks scheduled before or at the current time
-         *
-         * Supersedes and will eventually replace [advanceRobolectricLooper] and [advanceRobolectricLooperWithSleep]
-         */
-        fun advanceRobolectricUiLooper() {
-            Shadows.shadowOf(Looper.getMainLooper()).apply {
-                runToEndOfTasks()
-                idle()
-                // CardBrowserTest:browserIsInMultiSelectModeWhenSelectingAll failed on Windows CI
-                // This line was added and may or may not make a difference
-                runToEndOfTasks()
-            }
-        }
-
-        // Robolectric needs some help sometimes in form of a manual kick, then a wait, to stabilize UI activity
-        fun advanceRobolectricLooperWithSleep() {
-            if (!mBackground) {
-                return
-            }
-            advanceRobolectricLooper()
-            try {
-                Thread.sleep(500)
-            } catch (e: Exception) {
-                Timber.e(e)
-            }
-            advanceRobolectricLooper()
-        }
-
-        /** This can probably be implemented in a better manner  */
-        internal fun waitForAsyncTasksToComplete() {
-            advanceRobolectricLooperWithSleep()
         }
 
         @JvmStatic // Using protected members which are not @JvmStatic in the superclass companion is unsupported yet
-        protected fun <T : AnkiActivity?> startActivityNormallyOpenCollectionWithIntent(
+        protected fun <T : Activity?> startActivityNormallyOpenCollectionWithIntent(
             testClass: RobolectricTest,
             clazz: Class<T>?,
             i: Intent?,
@@ -313,7 +293,7 @@ open class RobolectricTest :
                     .start()
                     .resume()
                     .visible()
-            advanceRobolectricLooperWithSleep()
+            advanceRobolectricLooper()
             testClass.saveControllerForCleanup(controller)
             return controller.get()
         }
@@ -321,6 +301,8 @@ open class RobolectricTest :
 
     val targetContext: Context
         get() = ApplicationProvider.getApplicationContext()
+
+    val resources: Resources get() = targetContext.resources
 
     /**
      * Returns an instance of [SharedPreferences] using the test context
@@ -339,10 +321,11 @@ open class RobolectricTest :
     /** A collection. Created one second ago, not near cutoff time.
      * Each time time is checked, it advance by 10 ms. Not enough to create any change visible to user, but ensure
      * we don't get two equal time. */
+
     override val col: Collection
         get() =
             try {
-                CollectionManager.getColUnsafe()
+                collectionManager.getColUnsafe()
             } catch (e: UnsatisfiedLinkError) {
                 throw RuntimeException("Failed to load collection. Did you call super.setUp()?", e)
             }
@@ -368,78 +351,15 @@ open class RobolectricTest :
         return collectionModels.byName(noteTypeName)!!.deepClone()
     }
 
-    internal fun <T : AnkiActivity?> startActivityNormallyOpenCollectionWithIntent(
+    internal fun <T : Activity?> startActivityNormallyOpenCollectionWithIntent(
         clazz: Class<T>?,
         i: Intent?,
     ): T = startActivityNormallyOpenCollectionWithIntent(this, clazz, i)
 
-    internal inline fun <reified T : AnkiActivity?> startRegularActivity(): T = startRegularActivity(null)
+    internal inline fun <reified T : Activity?> startRegularActivity(): T = startRegularActivity(null)
 
-    internal inline fun <reified T : AnkiActivity?> startRegularActivity(i: Intent? = null): T =
+    internal inline fun <reified T : Activity?> startRegularActivity(i: Intent? = null): T =
         startActivityNormallyOpenCollectionWithIntent(T::class.java, i)
-
-    /**
-     * Call to assume that <code>actual</code> satisfies the condition specified by <code>matcher</code>.
-     * If not, the test halts and is ignored.
-     * Example:
-     * ```kotlin
-     *   assumeThat(1, is(1));  // passes
-     *   foo();                 // will execute
-     *   assumeThat(0, is(1));  // assumption failure! test halts
-     *   int x = 1 / 0;         // will never execute
-     * ```
-     *
-     * @param <T> the static type accepted by the matcher (this can flag obvious compile-time problems such as `assumeThat(1, equalTo("a"))`)
-     * @param actual the computed value being compared
-     * @param matcher an expression, built from [Matchers][Matcher], specifying allowed values
-     * @see org.hamcrest.CoreMatchers
-     * @see org.junit.matchers.JUnitMatchers
-     */
-    fun <T> assumeThat(
-        actual: T,
-        matcher: Matcher<T>?,
-    ) {
-        Assume.assumeThat(actual, matcher)
-    }
-
-    /**
-     * Call to assume that `actual` satisfies the condition specified by <code>matcher</code>.
-     * If not, the test halts and is ignored.
-     * Example:
-     * ```kotlin
-     *   assumeThat("alwaysPasses", 1, equalTo(1)); // passes
-     *   foo();                                     // will execute
-     *   assumeThat("alwaysFails", 0, equalTo(1));  // assumption failure! test halts
-     *   int x = 1 / 0;                             // will never execute
-     * ```
-     *
-     * @param <T> the static type accepted by the matcher (this can flag obvious compile-time problems such as `assumeThat(1, equalTo("a"))`
-     * @param actual the computed value being compared
-     * @param matcher an expression, built from [Matchers][Matcher], specifying allowed values
-     * @see org.hamcrest.CoreMatchers
-     * @see org.junit.matchers.JUnitMatchers
-     */
-    fun <T> assumeThat(
-        message: String?,
-        actual: T,
-        matcher: Matcher<T>?,
-    ) {
-        Assume.assumeThat(message, actual, matcher)
-    }
-
-    /**
-     * If called with an expression evaluating to `false`, the test will halt and be ignored.
-     *
-     * @param b If `false`, the method will attempt to stop the test and ignore it by
-     * throwing [AssumptionViolatedException]
-     * @param message A message to pass to [AssumptionViolatedException]
-     */
-    fun assumeTrue(
-        message: String?,
-        b: Boolean,
-    ) {
-        Assume.assumeTrue(message, b)
-    }
 
     fun equalFirstField(
         expected: Card,
@@ -470,11 +390,20 @@ open class RobolectricTest :
         } catch (e: IllegalStateException) {
             if (e.message != null && e.message!!.startsWith("No instrumentation registered!")) {
                 // Explicitly ignore the inner exception - generates line noise
-                throw IllegalStateException("Annotate class: '${javaClass.simpleName}' with '@RunWith(AndroidJUnit4.class)'")
+                throw IllegalStateException("Annotate class: '${javaClass.simpleName}' with '@RunWith(AndroidJUnit4::class)'")
             }
             throw e
         }
     }
+
+    /** Helper method to update a note */
+    @SuppressLint("CheckResult")
+    @UseContextParameter("TestClass")
+    suspend fun Note.updateOp(block: Note.() -> Unit): Note =
+        this.also { note ->
+            block(note)
+            undoableOp<OpChanges> { col.updateNote(note) }
+        }
 
     private fun maybeSetupBackend() {
         try {
@@ -504,6 +433,17 @@ open class RobolectricTest :
             }
             throw e
         }
+    }
+
+    override fun setupTestDispatcher(dispatcher: TestDispatcher) {
+        super.setupTestDispatcher(dispatcher)
+        ioDispatcher = dispatcher
+    }
+
+    override suspend fun TestScope.runTestInner(testBody: suspend TestScope.() -> Unit) {
+        (collectionManager as? ProductionCollectionManager)
+            ?.setTestDispatcher(UnconfinedTestDispatcher(testScheduler))
+        testBody()
     }
 }
 

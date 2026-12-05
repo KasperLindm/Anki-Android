@@ -15,57 +15,24 @@
  */
 package com.ichi2.anki.preferences
 
-import android.os.Bundle
 import androidx.preference.ListPreference
-import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.PreferenceCategory
 import androidx.preference.SwitchPreferenceCompat
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.R
-import com.ichi2.anki.SingleFragmentActivity
 import com.ichi2.anki.launchCatchingTask
-import com.ichi2.anki.preferences.reviewer.ReviewerMenuSettingsFragment
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.settings.enums.HideSystemBars
 import com.ichi2.anki.utils.CollectionPreferences
 import com.ichi2.preferences.HtmlHelpPreference
-import timber.log.Timber
 
-/**
- * Developer options to test some of the new reviewer settings and features
- *
- * Not a `SettingsFragment` to avoid boilerplate and sending analytics reports,
- * since this is just a temporary screen while the new reviewer is being developed.
- */
 class ReviewerOptionsFragment :
-    PreferenceFragmentCompat(),
-    PreferenceXmlSource,
-    TitleProvider {
+    SettingsFragment(),
+    PreferenceXmlSource {
     override val preferenceResource: Int = R.xml.preferences_reviewer
+    override val analyticsScreenNameConstant: String = "prefs.studyScreen"
 
-    override val title
-        get() = preferenceManager?.preferenceScreen?.title ?: ""
-
-    override fun onCreatePreferences(
-        savedInstanceState: Bundle?,
-        rootKey: String?,
-    ) {
-        addPreferencesFromResource(preferenceResource)
-
-        // TODO launch the fragment inside PreferencesFragment instead of using a new activity.
-        // An activity is being currently used because the preferences screens are shown below the
-        // collapsible toolbar, and the menu screen has a non collapsible one. Putting it in
-        // `settings_container` would lead to two toolbars, which isn't desirable. Putting its menu
-        // into the collapsible toolbar would ruin the preview, which also isn't desirable.
-        // An activity partially solves that, because the screen looks alright in phones, but in
-        // tablets/big screens, the preferences navigation lateral bar isn't shown.
-        requirePreference<Preference>(R.string.reviewer_menu_settings_key).setOnPreferenceClickListener {
-            Timber.i("launching study screen settings menu")
-            val intent = SingleFragmentActivity.getIntent(requireContext(), ReviewerMenuSettingsFragment::class)
-            startActivity(intent)
-            true
-        }
-
+    override fun initSubscreen() {
         val ignoreDisplayCutout =
             requirePreference<SwitchPreferenceCompat>(R.string.ignore_display_cutout_key).apply {
                 isEnabled = Prefs.hideSystemBars != HideSystemBars.NONE
@@ -73,7 +40,7 @@ class ReviewerOptionsFragment :
         val hideSystemBars =
             requirePreference<ListPreference>(R.string.hide_system_bars_key).apply {
                 setOnPreferenceChangeListener { value ->
-                    ignoreDisplayCutout.isEnabled = value != HideSystemBars.NONE.entryValue
+                    ignoreDisplayCutout.isEnabled = value != getString(HideSystemBars.NONE.entryResId)
                 }
             }
         val newReviewerPref = requirePreference<SwitchPreferenceCompat>(R.string.new_reviewer_options_key)
@@ -83,7 +50,7 @@ class ReviewerOptionsFragment :
             for (pref in prefs) {
                 if (pref is HtmlHelpPreference) continue
                 if (pref.key == ignoreDisplayCutout.key && newValue) {
-                    ignoreDisplayCutout.isEnabled = hideSystemBars.value != HideSystemBars.NONE.entryValue
+                    ignoreDisplayCutout.isEnabled = hideSystemBars.value != getString(HideSystemBars.NONE.entryResId)
                     continue
                 }
                 pref.isEnabled = newValue
@@ -118,10 +85,14 @@ class ReviewerOptionsFragment :
         // Represents the collection pref "estTime": i.e.
         // whether the buttons should indicate the duration of the interval if we click on them.
         requirePreference<SwitchPreferenceCompat>(R.string.show_estimates_preference).apply {
+            title = CollectionManager.TR.preferencesShowNextReviewTimeAboveAnswer()
             launchCatchingTask { isChecked = CollectionPreferences.getShowIntervalOnButtons() }
             setOnPreferenceChangeListener { newValue ->
                 launchCatchingTask { CollectionPreferences.setShowIntervalsOnButtons(newValue) }
             }
         }
+
+        requirePreference<PreferenceCategory>(R.string.pref_review_category_key).title =
+            CollectionManager.TR.preferencesReview()
     }
 }

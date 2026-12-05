@@ -28,11 +28,11 @@ import com.ichi2.anki.AbstractFlashcardViewer
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.previewer.CardViewerActivity
 import com.ichi2.anki.previewer.PreviewerViewModel
-import com.ichi2.anki.showThemedToast
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.immersivePlugin.ImKitApi.getContext
 import com.ichi2.immersivePlugin.ImKitApi.getMeta
-import com.ichi2.libanki.Card
-import com.ichi2.libanki.Note
+import com.ichi2.anki.libanki.Card
+import com.ichi2.anki.libanki.Note
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async

@@ -20,8 +20,8 @@
 
 package com.ichi2.immersivePlugin
 
-import com.ichi2.libanki.Collection
-import com.ichi2.libanki.Note
+import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.Note
 import timber.log.Timber
 import java.io.File
 import java.net.HttpURLConnection

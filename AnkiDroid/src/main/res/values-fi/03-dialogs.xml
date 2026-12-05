@@ -6,48 +6,25 @@
  ~    Instructions for this are available here: https://github.com/ankidroid/Anki-Android/wiki/Translating-AnkiDroid. 
  ~    You may also find the documentation on contributing to Anki useful: https://github.com/ankidroid/Anki-Android/wiki/Contributing   
  ~ 
- ~ Copyright (c) 2009 Andrew <andrewdubya@gmail> 
- ~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com> 
- ~ Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com> 
- ~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com> 
- ~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com> 
- ~ This program is free software; you can redistribute it and/or modify it under 
- ~ the terms of the GNU General Public License as published by the Free Software 
- ~ Foundation; either version 3 of the License, or (at your option) any later 
- ~ version. 
- ~ 
- ~ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
- ~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A 
- ~ PARTICULAR PURPOSE. See the GNU General Public License for more details. 
- ~ 
- ~ You should have received a copy of the GNU General Public License along with 
- ~ this program.  If not, see <http://www.gnu.org/licenses/>. 
+ ~ SPDX-License-Identifier: GPL-3.0-or-later
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
  -->
  
 <!--
-~ Copyright (c) 2009 Andrew <andrewdubya@gmail>
-~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
-~ Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
-~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
-~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
-~
-~ This program is free software; you can redistribute it and/or modify it under
-~ the terms of the GNU General Public License as published by the Free Software
-~ Foundation; either version 3 of the License, or (at your option) any later
-~ version.
-~
-~ This program is distributed in the hope that it will be useful, but WITHOUT ANY
-~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-~ PARTICULAR PURPOSE. See the GNU General Public License for more details.
-~
-~ You should have received a copy of the GNU General Public License along with
-~ this program.  If not, see <http://www.gnu.org/licenses/>.
--->
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svärd <daniel.svard@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+  ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
+  -->
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="check_db_title">Tarkista tietokanta?</string>
-    <string name="check_db_warning">Tähän voi mennä vähän aikaa</string>
-    <string name="contextmenu_deckpicker_delete_deck" maxLength="28">Poista korttipakka</string>
-    <string name="delete_deck_title">Poista korttipakka?</string>
+    <string name="check_db_warning">This may take a long time. Proceed?</string>
+    <string name="delete_deck_title">Poista pakka?</string>
     <plurals name="delete_deck_message">
         <item quantity="one">Poistetaanko kaikki kortit pakassa \'%1$s\'? Se sisältää %2$d kortin</item>
         <item quantity="other">Poistetaanko kaikki kortit pakassa \'%1$s\'? Se sisältää %2$d korttia</item>
@@ -64,7 +41,7 @@
     <string name="answering_error_title">Tietokantavirhe</string>
     <string name="answering_error_message">Kirjoittaminen kokoelmaan epäonnistui. Tietokanta voi olla vioittunut tai levyllä ei ole tarpeeksi tyhjää tilaa.\n\nJos näin tapahtuu useammin, tarkista tietokanta, korjaa kokoelma tai palauta se varmuuskopiosta. Löydät tämän asetuksista.\n\Mahdollisesti kyseessä voi olla myös AnkiDroidin virhe; ilmoita virheestä, jotta voimme tarkistaa sen.</string>
     <string name="answering_error_report">Ilmoita viasta</string>
-    <string name="storage_full_message">There is not enough free storage space to open AnkiDroid. Free up some space to continue.</string>
+    <string name="storage_full_message">AnkiDroidin avaamiseen ei ole riittävästi vapaata tallennustilaa. Vapauta tilaa jatkaaksesi.</string>
     <string name="repair_deck_dialog">Haluatko varmasti yrittää korjata tietokannan?\n\nEnnen yritystä kopio tietokannasta luodaan alihakemistoon ”%s”.</string>
     <string name="intent_aedict_empty">Oletus-luokka on tyhjä</string>
     <string name="intent_aedict_category">Lisätäksesi kortteja AnkiDroidiin poista kaikki Notepad-kategoriat tai lisää uusi nimellä ”default”</string>
@@ -73,7 +50,7 @@
     <string name="custom_study_forgotten">Kortteja unohdettu edellisenä x päivänä:</string>
     <string name="custom_study_ahead">Kertaa etukäteen x päivää:</string>
     <string name="custom_study_preview">Esikatsele viimeisinä x päivänä lisättyjä kortteja:</string>
-    <string name="custom_study_tags">Select x cards from the deck:</string>
+    <string name="custom_study_tags">Valitse x korttia satunnaisesti pakasta:</string>
     <string name="storage_full_title">Tallennustila on täynnä</string>
     <string name="storage_almost_full_title">Tallennustila on melkein täynnä</string>
     <string name="no_space_to_downgrade_title" tools:ignore="UnusedResources">Ei tilaa</string>
@@ -83,11 +60,14 @@
     <string name="restore_backup_choose_another">Valitse toinen</string>
     <string name="dialog_cancel">Peruuta</string>
     <string name="dialog_ok">OK</string>
+    <string name="dialog_add" comment="Positive dialog action button label to add \'something\'">Add</string>
+    <string name="restore">Restore</string>
     <string name="dialog_confirm" tools:ignore="UnusedResources">Vahvista</string>
     <string name="dialog_no">Ei</string>
     <string name="dialog_yes">Kyllä</string>
     <string name="dialog_keep">Pidä</string>
     <string name="dialog_remove">Poista</string>
+    <string name="dialog_exit" comment="Label for a button which will exit/finish the current screen">Exit</string>
     <string name="dialog_continue">Jatka</string>
     <string name="dialog_processing">Käsitellään&#8230;</string>
     <string name="dialog_positive_create" comment="Create a new collection, probably erasing the previous one, may be necessary in case of error.">Luo</string>
@@ -102,11 +82,10 @@
     <string name="dialog_invalid_custom_certificate_title">Varmenteen jäsentäminen epäonnistui</string>
     <string name="dialog_updated_custom_certificate">Varmenne päivitetty</string>
     <!-- Media checking -->
-    <string name="check_media_title">Tarkista media?</string>
-    <string name="check_media_warning">Jos sinulla on suuri mediakokoelma, tämä voi kestää pitkään</string>
+    <string name="check_media_warning">This may take a long time with large media collections. Proceed?</string>
     <string name="check_media_message">Tarkistetaan mediaa&#8230;</string>
-    <string name="check_media_adding_missing_tag">Adding tags&#8230;</string>
-    <string name="check_media_tags_added">Tags added</string>
+    <string name="check_media_adding_missing_tag">Lisätään tunnisteita&#8230;</string>
+    <string name="check_media_tags_added">Tunnisteet lisätty</string>
     <string name="delete_media_message">Poistetaan mediaa&#8230;</string>
     <string name="delete_media_result_title">Poiston tulos</string>
     <plurals name="delete_media_result_message">
@@ -124,9 +103,9 @@
     <string name="multimedia_editor_failed">Multimediaeditorin avaaminen ei onnistunut</string>
     <!-- Multimedia - Audio View -->
     <string name="multimedia_editor_audio_permission_denied">Äänen tallentamisen käyttöoikeus evättiin</string>
+    <string name="permission_denied">Lupa kielletty</string>
+    <string name="recording_permission_denied_message">\"Nauhoita ääntä\" -ominaisuus vaatii mikin käyttöoikeutta. Voit sallia sen sovellusasetuksissa.</string>
     <!-- Database Integrity Check -->
-    <string name="integrity_check_startup_title">Ankidroid on päivitetty</string>
-    <string name="integrity_check_startup_content">AnkiDroid on päivitetty. Tämä päivitys sisältää korjauksia mahdollisiin tietokantaongelmiin, ja suosittelemme, että tarkistat tietokannan nyt.</string>
     <string name="integrity_check_continue_anyway">Jatka silti</string>
     <string name="integrity_check_insufficient_space">Tarkista tietokanta -toiminto käyttää paljon väliaikaista tallennustilaa.\n\nOn erittäin suositeltavaa, että laitteessasi on vähintään %s vapaata tilaa, ennen kuin jatkat.</string>
     <string name="integrity_check_insufficient_space_extra_content">\n\Laitteellasi on tällä hetkellä %s vapaana.</string>
@@ -147,7 +126,7 @@
     <string name="error_deleting_image">Virhe poistettaessa kuvaa</string>
     <string name="failed_to_apply_background_image">Taustakuvan %s käyttöönotto epäonnistui</string>
     <string name="background_image_too_large">Pakan valintanäkymän taustakuva on liian suuri</string>
-    <string name="image_max_size_allowed" comment="Consider keeping the unbreakable space after the digit">Maximum image size %d MB allowed</string>
+    <string name="image_max_size_allowed" comment="Consider keeping the unbreakable space after the digit">Kuvan suurin sallittu koko on %d Mt</string>
     <string name="image_dimensions_too_large">Kuvan mitat ovat liian suuret (%1$d × %2$d)</string>
     <!-- Global Intent handler -->
     <!-- Also used by Card Browser, not renaming to save translators effort -->
@@ -187,8 +166,8 @@
     <string name="help_dialog_exception_report_sent">Raportti lähetetty!</string>
     <!--Sync-->
     <plurals name="sync_automatic_sync_needs_more_time">
-        <item quantity="one" comment="Consider keeping the unbreakable space after the digit">An automatic sync may be triggered in %d second</item>
-        <item quantity="other" comment="Consider keeping the unbreakable space after the digit">An automatic sync may be triggered in %d seconds</item>
+        <item quantity="one" comment="Consider keeping the unbreakable space after the digit">Automaattinen synkronointi voi käynnistyä %d sekunnissa</item>
+        <item quantity="other" comment="Consider keeping the unbreakable space after the digit">Automaattinen synkronointi voi käynnistyä %d sekunnissa</item>
     </plurals>
     <string name="metered_sync_data_warning">Internet-palveluntarjoaja voi veloittaa rahaa datan käytöstä</string>
     <string name="deck_picker_new">Tässä pakassa olevien tänään näytettävien uusien korttien lukumäärä.</string>
@@ -201,8 +180,6 @@
     <string name="import_deck_package">Pakattu Anki-pakka (.apkg)</string>
     <string name="import_collection_package">Pakattu Anki-kokoelma (.colpkg)</string>
     <string name="import_csv">Tekstitiedosto (.txt, .csv)</string>
-    <!-- Deck selection dialog -->
-    <string name="cannot_create_subdeck_for_all_decks">Kaikille pakoille ei voi luoda alipakkaa</string>
     <!-- scoped storage -->
     <string name="backup_your_collection">Varmuuskopioi kokoelmasi</string>
     <string name="backup_collection_message">Et ole varmuuskopioinut kokoelmaasi vähään aikaan. On suositeltavaa tehdä se nyt tietojen menettämisen estämiseksi.</string>
@@ -211,10 +188,8 @@
     <string name="button_backup_later" comment="dismiss the \'Backup\' dialog for around 2 weeks">Myöhemmin</string>
     <string name="button_do_not_show_again" comment="permanently dismisses a dialog">Älä näytä uudelleen</string>
     <string name="dismiss_backup_warning_title">Varoitus tietojen menettämisestä</string>
-    <string name="dismiss_backup_warning_new_user">Due to Android privacy changes, your data and automated backups will be deleted from your phone if the app is uninstalled</string>
-    <string name="dismiss_backup_warning_upgrade">Due to Android privacy changes, your data and automated backups will be inaccessible if the app is uninstalled</string>
-    <string name="deck_already_exists">Pakka on jo olemassa</string>
-    <string name="empty_deck_name">Pakan nimi ei voi olla tyhjä</string>
+    <string name="dismiss_backup_warning_new_user">Androidin tietosuojamuutosten vuoksi tietosi ja automaattiset varmuuskopiot poistetaan laitteestasi, jos poistat sovelluksen.</string>
+    <string name="dismiss_backup_warning_upgrade">Androidin tietosuojamuutosten vuoksi et pääse käsiksi tietoihisi tai automaattisiin varmuuskopioihin, jos poistat sovelluksen.</string>
     <string name="create_deck_numeric_hint">Jos pakan järjestyksen kanssa onongelmia (esim. ”10” näkyy ennen ”2”:a), korvaa ”2” merkinnällä ”02”.</string>
     <!-- Set Due Date -->
     <string name="set_due_date_match_interval" comment="when setting a card\'s due date, this checkbox also changes the interval of the card">Aseta aikaväli samaan arvoon</string>
@@ -231,8 +206,8 @@
         <item quantity="other">päivää</item>
     </plurals>
     <plurals name="set_due_date_current_interval">
-        <item quantity="one">Current interval: %d day</item>
-        <item quantity="other">Current interval: %d days</item>
+        <item quantity="one">Nykyinen kertausväli: %d päivä</item>
+        <item quantity="other">Nykyinen kertausväli: %d päivää</item>
     </plurals>
     <string name="range_delimiter" comment="Placed between two input boxes to denote a range">–</string>
     <string name="set_due_date_range_start" comment="\'Set Due Date\' may change the due date of a card to a random number of days in the future. This labels the \'minimum\' value of this range (inclusive)">Alkaen</string>
@@ -254,4 +229,32 @@
     <string name="tts_error_dialog_reason_text">Tekstistä puheeksi -moottori <b>%1$s</b> ei tue kieltä <b>%2$s</b></string>
     <string name="tts_error_dialog_change_button_text">Vaihda moottoria</string>
     <string name="tts_error_dialog_supported_voices_button_text">Äänen asetukset</string>
+    <!-- import_cache_error_resolutions -->
+    <string name="import_error_resolution_try_again">Tuo tiedosto uudelleen</string>
+    <string name="import_error_resolution_free_up_space">Varmista, että laitteellasi on riittävästi vapaata tilaa</string>
+    <string name="import_error_resolution_check_internet">Varmista, että olet yhteydessä internetiin</string>
+    <string name="import_error_resolution_copy_to_device">Kopioi tiedosto laitteeseesi ja yritä uudelleen paikallisen tiedoston kanssa</string>
+    <string name="import_error_resolution_select_file">Avaa tiedosto laitteesi tiedostoselaimen avulla</string>
+    <!-- Post-login dialog -->
+    <string name="login_successful">Kirjautuminen onnistui</string>
+    <string name="sync_now">Synkronoidaanko nyt?</string>
+    <!--Change Note Type Dialog Fragment-->
+    <string name="card_numbers_unchanged">Card numbers will remain unchanged</string>
+    <!-- Subset of TR.changeNotetypeToFromCloze -->
+    <string name="extra_cloze_deletions_removed">If changing to a regular note type, and there are more cloze deletions than available card templates, any extra cards will be removed.</string>
+    <string name="different_note_types_selected">Please select notes from only one notetype.</string>
+    <string name="error_no_changes_to_save">Ei tallennettavia muutoksia</string>
+    <string name="choose_color">Valitse väri</string>
+    <!-- Special Fields -->
+    <string name="standard_fields_tab_header" comment="Tab header for inserting non-special fields: {{Front}}">Fields</string>
+    <string name="special_fields_tab_header" comment="Tab header for inserting special fields: {{Deck}}">Special</string>
+    <string name="special_field_example_suffix"><![CDATA[: ‘<b>%1$s</b>’]]></string>
+    <string name="special_field_front_side_help">The front template content. Audio is not automatically played</string>
+    <string name="special_field_deck_help" comment="%s: either blank or \' %s\'">The full deck of the card, including parent decks%s</string>
+    <string name="special_field_subdeck_help" comment="%s: either blank or \' %s\'">The current deck of the card, excluding parent decks%s</string>
+    <string name="special_field_flag_help">Outputs ‘%1$s’, where %2$s is the flag code (%3$s\–%4$s\)</string>
+    <string name="special_field_tags_help" comment="%s: either blank or \' %s\'">Huomautuksen%s tunnisteet</string>
+    <string name="special_field_card_id_help" comment="%s: either blank or \' %s\'">The ID of the card%s</string>
+    <string name="special_field_card_help" comment="%s: either blank or \' %s\'">The name of the card template%s</string>
+    <string name="special_field_type_help" comment="%s: either blank or \' %s\'">The name of the note type%s</string>
 </resources>

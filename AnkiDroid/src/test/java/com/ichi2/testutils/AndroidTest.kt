@@ -21,7 +21,8 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.common.destinations.DeferredNavigation
+import com.ichi2.anki.common.preferences.sharedPrefs
 
 /**
  * Marker interface for classes annotated with `@RunWith(AndroidJUnit4.class)` which do
@@ -34,7 +35,7 @@ import com.ichi2.anki.preferences.sharedPrefs
  *
  * Use [RobolectricTest] if access the collection is necessary
  */
-interface AndroidTest
+interface AndroidTest : DeferredNavigation
 
 val AndroidTest.targetContext: Context
     get() {
@@ -43,7 +44,7 @@ val AndroidTest.targetContext: Context
         } catch (e: IllegalStateException) {
             if (e.message != null && e.message!!.startsWith("No instrumentation registered!")) {
                 // Explicitly ignore the inner exception - generates line noise
-                throw IllegalStateException("Annotate class: '${javaClass.simpleName}' with '@RunWith(AndroidJUnit4.class)'")
+                throw IllegalStateException("Annotate class: '${javaClass.simpleName}' with '@RunWith(AndroidJUnit4::class)'")
             }
             throw e
         }

@@ -19,10 +19,10 @@ package com.ichi2.widget
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
-import com.ichi2.widget.deckpicker.AppWidgetId
 import timber.log.Timber
 import kotlin.time.Duration.Companion.minutes
 
@@ -58,11 +58,11 @@ private fun getPendingIntent(
     val intent =
         Intent(context, widgetClass).apply {
             action = ACTION_UPDATE_WIDGET
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId.id)
         }
     return PendingIntent.getBroadcast(
         context,
-        appWidgetId,
+        appWidgetId.id,
         intent,
         if (create) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -125,5 +125,54 @@ fun cancelRecurringAlarm(
     Timber.d("Canceling recurring alarm for widget ID: $appWidgetId")
     if (pendingIntent != null) {
         alarmManager.cancel(pendingIntent)
+    }
+}
+
+private fun AppWidgetManager.getAppWidgetIds(
+    context: Context,
+    widgetClass: Class<out AnalyticsWidgetProvider>,
+): List<AppWidgetId>? {
+    val componentName = ComponentName(context, widgetClass)
+    val ids = this.getAppWidgetIds(componentName)
+
+    if (ids.isEmpty()) return null
+
+    return ids.map { AppWidgetId(it) }
+}
+
+fun restoreRecurringAlarms(context: Context) {
+    val appWidgetManager = getAppWidgetManager(context) ?: return
+
+    for (widgetClass in RECURRING_WIDGETS) {
+        val activeIds =
+            try {
+                appWidgetManager.getAppWidgetIds(context, widgetClass)
+            } catch (e: SecurityException) {
+                Timber.w(e, "Failed to get widget IDs for %s because security exception", widgetClass.simpleName)
+                null
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to get widget IDs for %s", widgetClass.simpleName)
+                null
+            } ?: continue
+
+        Timber.d("Restoring %d alarms for %s", activeIds.size, widgetClass.simpleName)
+
+        for (id in activeIds) {
+            try {
+                setRecurringAlarm(
+                    context,
+                    id,
+                    widgetClass,
+                )
+            } catch (e: SecurityException) {
+                Timber.w(
+                    e,
+                    "Failed to restore alarms for %s because system alarm limit reached",
+                    widgetClass.simpleName,
+                )
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to restore alarms for %s", widgetClass.simpleName)
+            }
+        }
     }
 }

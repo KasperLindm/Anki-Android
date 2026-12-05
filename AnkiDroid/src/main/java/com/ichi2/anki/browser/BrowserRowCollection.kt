@@ -17,9 +17,10 @@
 package com.ichi2.anki.browser
 
 import com.ichi2.anki.CollectionManager
+import com.ichi2.anki.libanki.CardId
+import com.ichi2.anki.libanki.NoteId
+import com.ichi2.anki.libanki.notesOfCards
 import com.ichi2.anki.model.CardsOrNotes
-import com.ichi2.libanki.CardId
-import com.ichi2.libanki.NoteId
 
 /**
  * Collection of ids, either [CardId]s or [NoteId]s depending on the value of [cardsOrNotes].

@@ -17,82 +17,63 @@ package com.ichi2.anki.ui.windows.reviewer
 
 import android.content.Context
 import android.content.Intent
-import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.style.RelativeSizeSpan
-import android.text.style.UnderlineSpan
 import android.view.KeyEvent
-import android.view.Menu
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup.MarginLayoutParams
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import androidx.annotation.StringRes
-import androidx.appcompat.view.menu.SubMenuBuilder
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.ActionMenuView
-import androidx.appcompat.widget.AppCompatImageButton
-import androidx.appcompat.widget.AppCompatImageView
 import androidx.constraintlayout.widget.ConstraintLayout
-import androidx.constraintlayout.widget.ConstraintSet
-import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.content.getSystemService
-import androidx.core.text.buildSpannedString
-import androidx.core.text.inSpans
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import androidx.core.widget.addTextChangedListener
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.fragment.app.commit
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.shape.ShapeAppearanceModel
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textview.MaterialTextView
+import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.DispatchKeyEventListener
 import com.ichi2.anki.Flag
 import com.ichi2.anki.R
-import com.ichi2.anki.cardviewer.CardMediaPlayer
+import com.ichi2.anki.android.AnkiShakeDetector
 import com.ichi2.anki.cardviewer.Gesture
-import com.ichi2.anki.cardviewer.TapGestureMode
+import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.common.destinations.DeckOptionsDestination
+import com.ichi2.anki.common.destinations.navigate
 import com.ichi2.anki.common.utils.android.isRobolectric
+import com.ichi2.anki.databinding.FragmentReviewerBinding
+import com.ichi2.anki.dialogs.showDeckOptionsSelectionDialog
 import com.ichi2.anki.dialogs.tags.TagsDialog
 import com.ichi2.anki.dialogs.tags.TagsDialogFactory
 import com.ichi2.anki.dialogs.tags.TagsDialogListener
 import com.ichi2.anki.model.CardStateFilter
-import com.ichi2.anki.preferences.reviewer.ReviewerMenuView
 import com.ichi2.anki.preferences.reviewer.ViewerAction
-import com.ichi2.anki.preferences.reviewer.ViewerAction.BURY_CARD
-import com.ichi2.anki.preferences.reviewer.ViewerAction.BURY_MENU
-import com.ichi2.anki.preferences.reviewer.ViewerAction.BURY_NOTE
-import com.ichi2.anki.preferences.reviewer.ViewerAction.FLAG_MENU
-import com.ichi2.anki.preferences.reviewer.ViewerAction.MARK
-import com.ichi2.anki.preferences.reviewer.ViewerAction.REDO
-import com.ichi2.anki.preferences.reviewer.ViewerAction.SUSPEND_CARD
-import com.ichi2.anki.preferences.reviewer.ViewerAction.SUSPEND_MENU
-import com.ichi2.anki.preferences.reviewer.ViewerAction.SUSPEND_NOTE
-import com.ichi2.anki.preferences.reviewer.ViewerAction.UNDO
 import com.ichi2.anki.previewer.CardViewerActivity
 import com.ichi2.anki.previewer.CardViewerFragment
+import com.ichi2.anki.previewer.setFrameStyle
 import com.ichi2.anki.previewer.stdHtml
 import com.ichi2.anki.reviewer.BindingMap
 import com.ichi2.anki.reviewer.ReviewerBinding
+import com.ichi2.anki.scheduling.ForgetCardsDialog
 import com.ichi2.anki.scheduling.SetDueDateDialog
+import com.ichi2.anki.scheduling.registerOnForgetHandler
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.settings.enums.FrameStyle
 import com.ichi2.anki.settings.enums.HideSystemBars
@@ -100,58 +81,52 @@ import com.ichi2.anki.settings.enums.ToolbarPosition
 import com.ichi2.anki.snackbar.BaseSnackbarBuilderProvider
 import com.ichi2.anki.snackbar.SnackbarBuilder
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.ui.windows.reviewer.audiorecord.CheckPronunciationFragment
+import com.ichi2.anki.ui.windows.reviewer.whiteboard.WhiteboardFragment
 import com.ichi2.anki.utils.CollectionPreferences
 import com.ichi2.anki.utils.ext.collectIn
 import com.ichi2.anki.utils.ext.collectLatestIn
-import com.ichi2.anki.utils.ext.menu
-import com.ichi2.anki.utils.ext.removeSubMenu
 import com.ichi2.anki.utils.ext.sharedPrefs
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.utils.ext.window
-import com.ichi2.anki.utils.isWindowCompact
-import com.ichi2.libanki.sched.Counts
-import com.ichi2.libanki.sched.Ease
+import com.ichi2.anki.workarounds.SafeWebViewLayout
 import com.ichi2.themes.Themes
 import com.ichi2.utils.dp
-import com.ichi2.utils.setPaddedIcon
+import com.ichi2.utils.show
 import com.squareup.seismic.ShakeDetector
+import dev.androidbroadcast.vbpd.viewBinding
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import timber.log.Timber
-import java.lang.IllegalArgumentException
-import java.net.BindException
-import java.net.ServerSocket
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.reflect.jvm.jvmName
 
 class ReviewerFragment :
-    CardViewerFragment(R.layout.reviewer2),
+    CardViewerFragment(R.layout.fragment_reviewer),
     BaseSnackbarBuilderProvider,
     ActionMenuView.OnMenuItemClickListener,
     DispatchKeyEventListener,
     TagsDialogListener,
     ShakeDetector.Listener {
-    override val viewModel: ReviewerViewModel by viewModels {
-        ReviewerViewModel.factory(CardMediaPlayer(), getServerPort())
-    }
+    override val viewModel: ReviewerViewModel by viewModels()
+    private val binding by viewBinding(FragmentReviewerBinding::bind)
 
-    override val webView: WebView get() = requireView().findViewById(R.id.webview)
-    private val timer: AnswerTimer? get() = view?.findViewById(R.id.timer)
+    override val webViewLayout: SafeWebViewLayout get() = binding.webViewLayout
     private lateinit var bindingMap: BindingMap<ReviewerBinding, ViewerAction>
-    private var shakeDetector: ShakeDetector? = null
-    private val sensorManager get() = ContextCompat.getSystemService(requireContext(), SensorManager::class.java)
+    private var shakeDetector: AnkiShakeDetector? = null
+    private val whiteboardFragment get() = childFragmentManager.findFragmentByTag(WhiteboardFragment::class.jvmName) as? WhiteboardFragment
+    private val isBigScreen: Boolean get() = resources.configuration.smallestScreenWidthDp >= 720
 
     override val baseSnackbarBuilder: SnackbarBuilder = {
-        val fragmentView = this@ReviewerFragment.view
-        val typeAnswerContainer = fragmentView?.findViewById<View>(R.id.type_answer_container)
-        val answerArea = fragmentView?.findViewById<View>(R.id.answer_area)
         anchorView =
             when {
-                typeAnswerContainer?.isVisible == true -> typeAnswerContainer
-                answerArea?.isVisible == true -> answerArea
-                (Prefs.toolbarPosition == ToolbarPosition.BOTTOM || !resources.isWindowCompact()) ->
-                    fragmentView?.findViewById(
-                        R.id.tools_layout,
-                    )
+                binding.typeAnswerContainer.isVisible -> binding.typeAnswerContainer
+                binding.answerArea.isVisible -> binding.answerArea
+                Prefs.toolbarPosition == ToolbarPosition.BOTTOM -> binding.toolsLayout
                 else -> null
             }
     }
@@ -161,17 +136,14 @@ class ReviewerFragment :
     override fun onLoadInitialHtml(): String =
         stdHtml(
             context = requireContext(),
-            extraJsAssets = listOf("scripts/ankidroid.js"),
-            nightMode = Themes.currentTheme.isNightMode,
+            extraJsAssets = listOf("scripts/ankidroid-reviewer.js"),
+            nightMode = Themes.isNightTheme,
         )
 
     override fun onStart() {
         super.onStart()
         if (!requireActivity().isChangingConfigurations) {
-            if (viewModel.answerTimerStatusFlow.value is AnswerTimerStatus.Running) {
-                timer?.resume()
-            }
-            shakeDetector?.start(sensorManager, SensorManager.SENSOR_DELAY_UI)
+            shakeDetector?.start()
         }
     }
 
@@ -179,7 +151,6 @@ class ReviewerFragment :
         super.onStop()
         if (!requireActivity().isChangingConfigurations) {
             viewModel.stopAutoAdvance()
-            timer?.stop()
             shakeDetector?.stop()
         }
     }
@@ -195,26 +166,24 @@ class ReviewerFragment :
     ) {
         super.onViewCreated(view, savedInstanceState)
 
-        view.findViewById<AppCompatImageButton>(R.id.back_button).setOnClickListener {
+        binding.backButton.setOnClickListener {
             requireActivity().finish()
         }
 
-        setupBindings(view)
-        setupImmersiveMode(view)
-        setupFrame(view)
-        setupTypeAnswer(view)
-        setupAnswerButtons(view)
-        setupCounts(view)
-        setupMenu(view)
-        setupToolbarPosition(view)
-        setupAnswerTimer(view)
-        setupMargins(view)
-
-        viewModel.actionFeedbackFlow
-            .flowWithLifecycle(lifecycle)
-            .collectIn(lifecycleScope) { message ->
-                showSnackbar(message, duration = 500)
-            }
+        setupBindings()
+        setupImmersiveMode()
+        setupTypeAnswer()
+        setupAnswerButtons()
+        setupCounts()
+        setupMenu()
+        setupToolbarPosition()
+        setupAnswerTimer()
+        setupMargins()
+        setupResetProgress()
+        setupCheckPronunciation()
+        setupActions()
+        setupWhiteboard()
+        setupTimebox()
 
         viewModel.finishResultFlow.collectIn(lifecycleScope) { result ->
             requireActivity().run {
@@ -223,8 +192,8 @@ class ReviewerFragment :
             }
         }
 
-        viewModel.statesMutationEval.collectIn(lifecycleScope) { eval ->
-            webView.evaluateJavascript(eval) {
+        viewModel.statesMutationEvalFlow.collectIn(lifecycleScope) { eval ->
+            webViewLayout.evaluateJavascript(eval) {
                 viewModel.onStateMutationCallback()
             }
         }
@@ -233,12 +202,403 @@ class ReviewerFragment :
             resetZoom()
             // focus on the whole layout so motion controllers can be captured
             // without navigating the other View elements
-            view.findViewById<CoordinatorLayout>(R.id.root_layout).requestFocus()
+            binding.rootLayout.requestFocus()
+        }
+
+        viewModel.navigateFlow.collectIn(lifecycleScope) { destination ->
+            if (destination is DeckOptionsDestination && destination.options.size > 1) {
+                requireContext().showDeckOptionsSelectionDialog(destination.options) { selectedOption ->
+                    Timber.i("Deck options target selected: ${selectedOption.deckId}")
+                    navigate(
+                        destination.copy(
+                            deckId = selectedOption.deckId,
+                            isFiltered = selectedOption.isFiltered,
+                        ),
+                    )
+                }
+                return@collectIn
+            }
+            navigate(destination)
         }
 
         viewModel.destinationFlow.collectIn(lifecycleScope) { destination ->
             startActivity(destination.toIntent(requireContext()))
         }
+
+        binding.webViewContainer.setFrameStyle()
+
+        if (Prefs.showAnswerFeedback) {
+            viewModel.answerFeedbackFlow.collectIn(lifecycleScope) { ease ->
+                val drawableId =
+                    when (ease) {
+                        Rating.AGAIN -> R.drawable.ic_ease_again
+                        Rating.HARD -> R.drawable.ic_ease_hard
+                        Rating.GOOD -> R.drawable.ic_ease_good
+                        Rating.EASY -> R.drawable.ic_ease_easy
+                        Rating.UNRECOGNIZED -> throw IllegalArgumentException("Invalid rating")
+                    }
+                binding.answerFeedback.apply {
+                    setImageResource(drawableId)
+                    toggle()
+                }
+            }
+        }
+
+        if (Prefs.keepScreenOn) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
+
+    private fun setupTypeAnswer() {
+        binding.typeAnswerEditText.apply {
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                    viewModel.onShowAnswer()
+                    return@setOnEditorActionListener true
+                }
+                false
+            }
+            setOnFocusChangeListener { editTextView, hasFocus ->
+                val insetsController = WindowInsetsControllerCompat(window, editTextView)
+                if (hasFocus) {
+                    insetsController.show(WindowInsetsCompat.Type.ime())
+                } else {
+                    insetsController.hide(WindowInsetsCompat.Type.ime())
+                }
+            }
+        }
+
+        val isHtmlTypeAnswerEnabled = Prefs.isHtmlTypeAnswerEnabled
+        lifecycleScope.launch {
+            val autoFocusTypeAnswer = Prefs.autoFocusTypeAnswer
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.typeAnswerFlow.collect { typeInAnswer ->
+                    if (typeInAnswer == null) {
+                        binding.typeAnswerContainer.isVisible = false
+                        return@collect
+                    }
+
+                    if (isHtmlTypeAnswerEnabled) {
+                        if (!autoFocusTypeAnswer) return@collect
+                        webViewLayout.focusOnWebView()
+                        // `evaluateJavascript()` doesn't trigger the IME unless the WebView
+                        // has been touched before, so ´loadUrl()` is used instead.
+                        webViewLayout.loadUrl("javascript:document.getElementById('typeans')?.focus();")
+                        return@collect
+                    }
+
+                    binding.typeAnswerContainer.isVisible = true
+                    binding.typeAnswerEditText.apply {
+                        if (imeHintLocales != typeInAnswer.imeHintLocales) {
+                            imeHintLocales = typeInAnswer.imeHintLocales
+                            context?.getSystemService<InputMethodManager>()?.restartInput(this)
+                        }
+                        if (autoFocusTypeAnswer) {
+                            requestFocus()
+                        }
+                    }
+                }
+            }
+        }
+        viewModel.onCardUpdatedFlow.flowWithLifecycle(lifecycle).collectIn(lifecycleScope) {
+            binding.typeAnswerEditText.text = null
+        }
+
+        viewModel.onTypedAnswerResultFlow
+            .flowWithLifecycle(lifecycle)
+            .collectIn(lifecycleScope) { request ->
+                if (isHtmlTypeAnswerEnabled) {
+                    val script = """document.getElementById("typeans").value;"""
+                    webViewLayout.evaluateJavascript(script) { callback ->
+                        // the retuned string comes with surrounding `"`, so remove it once
+                        val typedAnswer = callback.removeSurrounding("\"")
+                        request.complete(typedAnswer)
+                    }
+                } else {
+                    val typedAnswer = binding.typeAnswerEditText.text.toString()
+                    request.complete(typedAnswer)
+                }
+            }
+    }
+
+    private fun resetZoom() {
+        webViewLayout.settings.loadWithOverviewMode = false
+        webViewLayout.settings.loadWithOverviewMode = true
+    }
+
+    @NeedsTest("Whiteboard takes priority on key events")
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (
+            event.action != KeyEvent.ACTION_DOWN ||
+            view?.let { binding.typeAnswerEditText }?.isFocused == true
+        ) {
+            return false
+        }
+        return whiteboardFragment?.dispatchKeyEvent(event) == true || bindingMap.onKeyDown(event)
+    }
+
+    override fun onMenuItemClick(item: MenuItem): Boolean {
+        Timber.v("ReviewerFragment::onMenuItemClick %s", item)
+        if (item.hasSubMenu()) return false
+        val action = ViewerAction.fromId(item.itemId)
+        viewModel.executeAction(action)
+        return true
+    }
+
+    @NeedsTest("Whiteboard takes priority on shake events")
+    override fun hearShake() {
+        if (whiteboardFragment?.onScreenShake() != true) {
+            bindingMap.onGesture(Gesture.SHAKE)
+        }
+    }
+
+    private fun setupBindings() {
+        bindingMap = BindingMap(sharedPrefs(), ViewerAction.entries, viewModel)
+        binding.root.setOnGenericMotionListener { _, event ->
+            bindingMap.onGenericMotionEvent(event)
+        }
+        if (bindingMap.isBound(Gesture.SHAKE)) {
+            shakeDetector = AnkiShakeDetector.createInstance(requireContext(), this)
+            shakeDetector?.start()
+        }
+    }
+
+    private fun setupAnswerButtons() {
+        if (!Prefs.showAnswerButtons) {
+            binding.answerArea.isVisible = false
+            return
+        }
+
+        binding.answerArea.setButtonListeners(
+            onRatingClicked = { viewModel.answerCard(it) },
+            onShowAnswerClicked = { viewModel.onShowAnswer() },
+        )
+
+        binding.answerArea.setRelativeHeight(Prefs.newStudyScreenAnswerButtonSize)
+
+        viewModel.answerButtonsNextTimeFlow
+            .flowWithLifecycle(lifecycle)
+            .collectIn(lifecycleScope) { times ->
+                binding.answerArea.setNextTimes(times)
+            }
+
+        val insetsController = WindowInsetsControllerCompat(window, binding.rootLayout)
+        viewModel.showingAnswer.collectLatestIn(lifecycleScope) { isAnswerShown ->
+            if (isAnswerShown) {
+                insetsController.hide(WindowInsetsCompat.Type.ime())
+            }
+            binding.answerArea.setAnswerState(isAnswerShown)
+        }
+
+        if (Prefs.hideHardAndEasyButtons) {
+            binding.answerArea.hideHardAndEasyButtons()
+        }
+    }
+
+    private fun setupCounts() {
+        viewModel.countsFlow
+            .flowWithLifecycle(lifecycle)
+            .collectLatestIn(lifecycleScope) { counts ->
+                binding.studyCounts.updateCounts(counts)
+            }
+
+        lifecycleScope.launch {
+            if (!CollectionPreferences.getShowRemainingDueCounts()) {
+                binding.studyCounts.isVisible = false
+            }
+        }
+    }
+
+    private fun setupMenu() {
+        binding.reviewerMenuView.apply {
+            setup(lifecycle, viewModel)
+            setOnMenuItemClickListener(this@ReviewerFragment)
+        }
+    }
+
+    private fun setupImmersiveMode() {
+        val barsToHide =
+            when (Prefs.hideSystemBars) {
+                HideSystemBars.NONE -> return
+                HideSystemBars.STATUS_BAR -> WindowInsetsCompat.Type.statusBars()
+                HideSystemBars.NAVIGATION_BAR -> WindowInsetsCompat.Type.navigationBars()
+                HideSystemBars.ALL -> WindowInsetsCompat.Type.systemBars()
+            }
+
+        val window = requireActivity().window
+        with(WindowInsetsControllerCompat(window, window.decorView)) {
+            hide(barsToHide)
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+
+        val minTopPadding =
+            if (Prefs.frameStyle == FrameStyle.CARD && Prefs.toolbarPosition != ToolbarPosition.TOP) {
+                8F.dp.toPx(requireContext())
+            } else {
+                0
+            }
+        val ignoreDisplayCutout = Prefs.ignoreDisplayCutout
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val defaultTypes = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
+            val typeMask =
+                if (ignoreDisplayCutout) {
+                    defaultTypes
+                } else {
+                    defaultTypes or WindowInsetsCompat.Type.displayCutout()
+                }
+            val bars = insets.getInsets(typeMask)
+            // don't let a 'card' frame reach the top of the screen
+            val topPadding = max(bars.top, minTopPadding)
+            v.updatePadding(
+                left = bars.left,
+                top = topPadding,
+                right = bars.right,
+                bottom = bars.bottom,
+            )
+            WindowInsetsCompat.CONSUMED
+        }
+    }
+
+    private fun setupToolbarPosition() {
+        when (Prefs.toolbarPosition) {
+            ToolbarPosition.TOP -> return
+            ToolbarPosition.NONE -> binding.toolsLayout.isVisible = false
+            ToolbarPosition.BOTTOM -> {
+                binding.mainLayout.removeView(binding.toolsLayout)
+                binding.mainLayout.addView(binding.toolsLayout)
+
+                // Put the answer buttons inside the toolbar on big screens
+                if (!isBigScreen || !Prefs.showAnswerButtons) return
+                binding.bottomLayout.removeView(binding.answerArea)
+                binding.toolsLayout.addView(binding.answerArea)
+                binding.answerArea.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                    width = 0
+                    matchConstraintPercentWidth = 0.6F
+                    matchConstraintMaxWidth = 480.dp.toPx(requireContext())
+                    topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                    bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+                    startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                    endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+                }
+                binding.reviewerMenuView.updateLayoutParams<ConstraintLayout.LayoutParams> {
+                    width = 0
+                    matchConstraintPercentWidth = 0.16F
+                    startToEnd = ConstraintLayout.LayoutParams.UNSET
+                }
+            }
+        }
+    }
+
+    /**
+     * Updates margins based on the possible combinations
+     * of [Prefs.toolbarPosition], [Prefs.frameStyle] and `Hide answer buttons`
+     */
+    private fun setupMargins() {
+        if (Prefs.toolbarPosition == ToolbarPosition.BOTTOM && !isBigScreen) {
+            binding.bottomLayout.showDividers =
+                LinearLayout.SHOW_DIVIDER_MIDDLE or LinearLayout.SHOW_DIVIDER_BEGINNING
+        }
+    }
+
+    private fun setupAnswerTimer() {
+        lifecycle.addObserver(viewModel.answerTimer)
+        viewModel.answerTimer.state.collectIn(lifecycleScope) { state ->
+            binding.timer.setup(state)
+        }
+    }
+
+    private fun setupResetProgress() {
+        viewModel.resetProgressFlow
+            .flowWithLifecycle(lifecycle)
+            .onEach {
+                showDialogFragment(ForgetCardsDialog())
+            }.launchIn(lifecycleScope)
+        // TODO handle 'Reset progress' in the ViewModel instead of the activity, once
+        //  a mechanism of showing a progress bar if the operation takes too long is implemented
+        registerOnForgetHandler { listOf(viewModel.getCardId()) }
+    }
+
+    private fun setupCheckPronunciation() {
+        viewModel.voiceRecorderEnabledFlow.flowWithLifecycle(lifecycle).collectIn(lifecycleScope) { isEnabled ->
+            if (isEnabled && binding.checkPronunciationContainer.getFragment<CheckPronunciationFragment?>() == null) {
+                childFragmentManager.commit {
+                    add(binding.checkPronunciationContainer.id, CheckPronunciationFragment())
+                }
+            }
+            binding.checkPronunciationContainer.isVisible = isEnabled
+        }
+    }
+
+    private fun setupWhiteboard() {
+        childFragmentManager.registerFragmentLifecycleCallbacks(
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: FragmentManager,
+                    f: Fragment,
+                    v: View,
+                    savedInstanceState: Bundle?,
+                ) {
+                    if (f !is WhiteboardFragment) return
+                    f.setOnScrollByListener { y ->
+                        webViewLayout.scrollVerticallyBy(y)
+                    }
+                }
+            },
+            false,
+        )
+
+        viewModel.whiteboardEnabledFlow.flowWithLifecycle(lifecycle).collectIn(lifecycleScope) { isEnabled ->
+            val existingFragment = whiteboardFragment
+            childFragmentManager.commit {
+                if (isEnabled) {
+                    if (existingFragment != null) {
+                        show(existingFragment)
+                    } else {
+                        val newFragment = WhiteboardFragment()
+                        newFragment.gestureFallbackListener = { gesture -> bindingMap.onGesture(gesture) }
+                        add(R.id.web_view_container, newFragment, WhiteboardFragment::class.jvmName)
+                    }
+                } else {
+                    existingFragment?.let { hide(it) }
+                }
+            }
+        }
+        viewModel.onCardUpdatedFlow.collectIn(lifecycleScope) {
+            whiteboardFragment?.resetCanvas()
+        }
+    }
+
+    private fun setupTimebox() {
+        viewModel.timeBoxReachedFlow.flowWithLifecycle(lifecycle).collectIn(lifecycleScope) { timebox ->
+            Timber.i("ReviewerFragment: Timebox reached (reps %d - secs %d)", timebox.reps, timebox.secs)
+
+            viewModel.stopAutoAdvance()
+
+            val minutes = (timebox.secs / 60f).roundToInt()
+            val message = CollectionManager.TR.studyingCardStudiedIn(timebox.reps) + " " + CollectionManager.TR.studyingMinute(minutes)
+
+            AlertDialog.Builder(requireContext()).show {
+                setTitle(R.string.timebox_reached_title)
+                setMessage(message)
+                setPositiveButton(CollectionManager.TR.studyingContinue()) { _, _ ->
+                    Timber.i("ReviewerFragment: Timebox 'Continue'")
+                    viewModel.onPageFinished(false)
+                }
+                setNegativeButton(CollectionManager.TR.studyingFinish()) { _, _ ->
+                    Timber.i("ReviewerFragment: Timebox 'Finish'")
+                    requireActivity().finish()
+                }
+                setCancelable(false)
+            }
+        }
+    }
+
+    private fun setupActions() {
+        viewModel.actionFeedbackFlow
+            .flowWithLifecycle(lifecycle)
+            .collectIn(lifecycleScope) { message ->
+                showSnackbar(message, duration = 500)
+            }
 
         viewModel.editNoteTagsFlow.collectIn(lifecycleScope) { noteId ->
             val dialogFragment =
@@ -255,36 +615,24 @@ class ReviewerFragment :
             showDialogFragment(dialogFragment)
         }
 
-        if (Prefs.showAnswerFeedback) {
-            viewModel.answerFeedbackFlow.collectIn(lifecycleScope) { ease ->
-                if (ease == Ease.AGAIN) {
-                    view.findViewById<AnswerFeedbackView>(R.id.wrong_answer_feedback).toggle()
-                    return@collectIn
-                }
-                val drawableId =
-                    when (ease) {
-                        Ease.HARD -> R.drawable.ic_ease_hard
-                        Ease.GOOD -> R.drawable.ic_ease_good
-                        Ease.EASY -> R.drawable.ic_ease_easy
-                        Ease.AGAIN -> throw IllegalArgumentException("Shouldn't try to get the 'Again' drawable ID")
-                    }
-                view.findViewById<AnswerFeedbackView>(R.id.correct_answer_feedback).apply {
-                    setImageResource(drawableId)
-                    toggle()
-                }
-            }
+        viewModel.pageUpFlow.flowWithLifecycle(lifecycle).collectIn(lifecycleScope) {
+            webViewLayout.pageUp()
         }
 
-        val repository = StudyScreenRepository(sharedPrefs())
-        val markView = view.findViewById<AppCompatImageView>(R.id.mark_icon)
+        viewModel.pageDownFlow.flowWithLifecycle(lifecycle).collectIn(lifecycleScope) {
+            webViewLayout.pageDown()
+        }
+
+        val repository = StudyScreenRepository()
+
         viewModel.isMarkedFlow
             .flowWithLifecycle(lifecycle)
             .collectIn(lifecycleScope) { isMarked ->
                 if (!repository.isMarkShownInToolbar) {
-                    markView.isVisible = isMarked
+                    binding.markIcon.isVisible = isMarked
                 }
             }
-        val flagView = view.findViewById<AppCompatImageView>(R.id.flag_icon)
+        val flagView = binding.flagIcon
         viewModel.flagFlow
             .flowWithLifecycle(lifecycle)
             .collectIn(lifecycleScope) { flag ->
@@ -299,440 +647,32 @@ class ReviewerFragment :
             }
     }
 
-    private fun setupTypeAnswer(view: View) {
-        val typeAnswerContainer = view.findViewById<MaterialCardView>(R.id.type_answer_container)
-        val typeAnswerEditText =
-            view.findViewById<TextInputEditText>(R.id.type_answer_edit_text).apply {
-                setOnEditorActionListener { editTextView, actionId, _ ->
-                    if (actionId == EditorInfo.IME_ACTION_DONE) {
-                        viewModel.onShowAnswer()
-                        return@setOnEditorActionListener true
-                    }
-                    false
-                }
-                setOnFocusChangeListener { editTextView, hasFocus ->
-                    val insetsController = WindowInsetsControllerCompat(window, editTextView)
-                    if (hasFocus) {
-                        insetsController.show(WindowInsetsCompat.Type.ime())
-                    } else {
-                        insetsController.hide(WindowInsetsCompat.Type.ime())
-                    }
-                }
-                addTextChangedListener { editable ->
-                    viewModel.typedAnswer = editable?.toString() ?: ""
-                }
-            }
-        val autoFocusTypeAnswer = Prefs.autoFocusTypeAnswer
-        lifecycleScope.launch {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.typeAnswerFlow.collect { typeInAnswer ->
-                    if (typeInAnswer == null) {
-                        typeAnswerContainer.isVisible = false
-                        return@collect
-                    }
-                    typeAnswerContainer.isVisible = true
-                    typeAnswerEditText.apply {
-                        if (imeHintLocales != typeInAnswer.imeHintLocales) {
-                            imeHintLocales = typeInAnswer.imeHintLocales
-                            context?.getSystemService<InputMethodManager>()?.restartInput(this)
-                        }
-                        if (autoFocusTypeAnswer) {
-                            requestFocus()
-                        }
-                    }
-                }
-            }
-        }
-        lifecycleScope.launch {
-            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                viewModel.clearTypeAnswerFlow.collect {
-                    typeAnswerEditText.text = null
-                }
-            }
-        }
-    }
-
-    private fun resetZoom() {
-        webView.settings.loadWithOverviewMode = false
-        webView.settings.loadWithOverviewMode = true
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action != KeyEvent.ACTION_DOWN || view?.findViewById<TextInputEditText>(R.id.type_answer_edit_text)?.isFocused == true) {
-            return false
-        }
-        return bindingMap.onKeyDown(event)
-    }
-
-    override fun onMenuItemClick(item: MenuItem): Boolean {
-        Timber.v("ReviewerFragment::onMenuItemClick %s", item)
-        if (item.hasSubMenu()) return false
-        val action = ViewerAction.fromId(item.itemId)
-        viewModel.executeAction(action)
-        return true
-    }
-
-    override fun hearShake() {
-        bindingMap.onGesture(Gesture.SHAKE)
-    }
-
-    private fun setupBindings(view: View) {
-        bindingMap = BindingMap(sharedPrefs(), ViewerAction.entries, viewModel)
-        view.setOnGenericMotionListener { _, event ->
-            bindingMap.onGenericMotionEvent(event)
-        }
-        if (bindingMap.isBound(Gesture.SHAKE)) {
-            shakeDetector = ShakeDetector(this)
-            shakeDetector?.start(sensorManager, SensorManager.SENSOR_DELAY_UI)
-        }
-    }
-
-    private fun setupAnswerButtons(view: View) {
-        val prefs = sharedPrefs()
-        val answerArea = view.findViewById<FrameLayout>(R.id.answer_area)
-        if (prefs.getBoolean(getString(R.string.hide_answer_buttons_key), false)) {
-            answerArea.isVisible = false
-            return
-        }
-
-        fun MaterialButton.setAnswerButtonNextTime(
-            @StringRes title: Int,
-            nextTime: String?,
-        ) {
-            val titleString = context.getString(title)
-            text =
-                if (nextTime != null) {
-                    buildSpannedString {
-                        inSpans(RelativeSizeSpan(0.8F)) {
-                            append(nextTime)
-                        }
-                        append("\n")
-                        append(titleString)
-                    }
-                } else {
-                    titleString
-                }
-        }
-
-        val againButton =
-            view.findViewById<MaterialButton>(R.id.again_button).apply {
-                setOnClickListener { viewModel.answerCard(Ease.AGAIN) }
-            }
-        val hardButton =
-            view.findViewById<MaterialButton>(R.id.hard_button).apply {
-                setOnClickListener { viewModel.answerCard(Ease.HARD) }
-            }
-        val goodButton =
-            view.findViewById<MaterialButton>(R.id.good_button).apply {
-                setOnClickListener { viewModel.answerCard(Ease.GOOD) }
-            }
-        val easyButton =
-            view.findViewById<MaterialButton>(R.id.easy_button).apply {
-                setOnClickListener { viewModel.answerCard(Ease.EASY) }
-            }
-
-        viewModel.answerButtonsNextTimeFlow
-            .flowWithLifecycle(lifecycle)
-            .collectIn(lifecycleScope) { times ->
-                againButton.setAnswerButtonNextTime(R.string.ease_button_again, times?.again)
-                hardButton.setAnswerButtonNextTime(R.string.ease_button_hard, times?.hard)
-                goodButton.setAnswerButtonNextTime(R.string.ease_button_good, times?.good)
-                easyButton.setAnswerButtonNextTime(R.string.ease_button_easy, times?.easy)
-            }
-
-        val showAnswerButton =
-            view.findViewById<MaterialButton>(R.id.show_answer).apply {
-                setOnClickListener { viewModel.onShowAnswer() }
-            }
-        val answerButtonsLayout = view.findViewById<LinearLayout>(R.id.answer_buttons)
-
-        viewModel.showingAnswer.collectLatestIn(lifecycleScope) { isAnswerShown ->
-            if (isAnswerShown) {
-                showAnswerButton.visibility = View.INVISIBLE
-                answerButtonsLayout.visibility = View.VISIBLE
-            } else {
-                showAnswerButton.visibility = View.VISIBLE
-                answerButtonsLayout.visibility = View.INVISIBLE
-            }
-        }
-
-        if (prefs.getBoolean(getString(R.string.hide_hard_and_easy_key), false)) {
-            hardButton.isVisible = false
-            easyButton.isVisible = false
-        }
-
-        val buttonsHeight = Prefs.newStudyScreenAnswerButtonSize
-        if (buttonsHeight > 100) {
-            answerButtonsLayout.post {
-                answerButtonsLayout.updateLayoutParams {
-                    height = answerButtonsLayout.measuredHeight * buttonsHeight / 100
-                }
-            }
-        }
-    }
-
-    private fun setupCounts(view: View) {
-        val newCount = view.findViewById<MaterialTextView>(R.id.new_count)
-        val learnCount = view.findViewById<MaterialTextView>(R.id.lrn_count)
-        val reviewCount = view.findViewById<MaterialTextView>(R.id.rev_count)
-
-        viewModel.countsFlow
-            .flowWithLifecycle(lifecycle)
-            .collectLatestIn(lifecycleScope) { (counts, countsType) ->
-                newCount.text = counts.new.toString()
-                learnCount.text = counts.lrn.toString()
-                reviewCount.text = counts.rev.toString()
-
-                val currentCount =
-                    when (countsType) {
-                        Counts.Queue.NEW -> newCount
-                        Counts.Queue.LRN -> learnCount
-                        Counts.Queue.REV -> reviewCount
-                    }
-                val spannableString = SpannableString(currentCount.text)
-                spannableString.setSpan(UnderlineSpan(), 0, currentCount.text.length, 0)
-                currentCount.text = spannableString
-            }
-
-        lifecycleScope.launch {
-            if (!CollectionPreferences.getShowRemainingDueCounts()) {
-                newCount.isVisible = false
-                learnCount.isVisible = false
-                reviewCount.isVisible = false
-            }
-        }
-    }
-
-    private fun setupBury(menu: ReviewerMenuView) {
-        val menuItem = menu.findItem(BURY_MENU.menuId) ?: return
-        val flow = viewModel.canBuryNoteFlow.flowWithLifecycle(lifecycle)
-        flow.collectLatestIn(lifecycleScope) { canBuryNote ->
-            if (canBuryNote) {
-                if (menuItem.hasSubMenu()) return@collectLatestIn
-                menuItem.setTitle(BURY_MENU.titleRes)
-                val submenu =
-                    SubMenuBuilder(menu.context, menuItem.menu, menuItem).apply {
-                        add(Menu.NONE, BURY_NOTE.menuId, Menu.NONE, BURY_NOTE.titleRes)
-                        add(Menu.NONE, BURY_CARD.menuId, Menu.NONE, BURY_CARD.titleRes)
-                    }
-                menuItem.setSubMenu(submenu)
-            } else {
-                menuItem.removeSubMenu()
-                menuItem.setTitle(BURY_CARD.titleRes)
-            }
-        }
-    }
-
-    private fun setupSuspend(menu: ReviewerMenuView) {
-        val menuItem = menu.findItem(SUSPEND_MENU.menuId) ?: return
-        val flow = viewModel.canSuspendNoteFlow.flowWithLifecycle(lifecycle)
-        flow.collectLatestIn(lifecycleScope) { canSuspendNote ->
-            if (canSuspendNote) {
-                if (menuItem.hasSubMenu()) return@collectLatestIn
-                menuItem.setTitle(SUSPEND_MENU.titleRes)
-                val submenu =
-                    SubMenuBuilder(menu.context, menuItem.menu, menuItem).apply {
-                        add(Menu.NONE, SUSPEND_NOTE.menuId, Menu.NONE, SUSPEND_NOTE.titleRes)
-                        add(Menu.NONE, SUSPEND_CARD.menuId, Menu.NONE, SUSPEND_CARD.titleRes)
-                    }
-                menuItem.setSubMenu(submenu)
-            } else {
-                menuItem.removeSubMenu()
-                menuItem.setTitle(SUSPEND_CARD.titleRes)
-            }
-        }
-    }
-
-    private fun setupMenu(view: View) {
-        val menu = view.findViewById<ReviewerMenuView>(R.id.reviewer_menu_view)
-        if (menu.isEmpty()) {
-            menu.isVisible = false
-            return
-        }
-        menu.setOnMenuItemClickListener(this)
-
-        setupBury(menu)
-        setupSuspend(menu)
-
-        viewModel.flagFlow
-            .flowWithLifecycle(lifecycle)
-            .collectLatestIn(lifecycleScope) { flagCode ->
-                menu.findItem(FLAG_MENU.menuId)?.setPaddedIcon(requireContext(), flagCode.drawableRes)
-            }
-
-        val markItem = menu.findItem(MARK.menuId)
-        viewModel.isMarkedFlow
-            .flowWithLifecycle(lifecycle)
-            .collectLatestIn(lifecycleScope) { isMarked ->
-                if (isMarked) {
-                    markItem?.setPaddedIcon(requireContext(), R.drawable.ic_star)
-                    markItem?.setTitle(R.string.menu_unmark_note)
-                } else {
-                    markItem?.setPaddedIcon(requireContext(), R.drawable.ic_star_border_white)
-                    markItem?.setTitle(R.string.menu_mark_note)
-                }
-            }
-
-        val undoItem = menu.findItem(UNDO.menuId)
-        viewModel.undoLabelFlow
-            .flowWithLifecycle(lifecycle)
-            .collectLatestIn(lifecycleScope) { label ->
-                undoItem?.title = label ?: CollectionManager.TR.undoUndo()
-                undoItem?.isEnabled = label != null
-            }
-
-        val redoItem = menu.findItem(REDO.menuId)
-        viewModel.redoLabelFlow
-            .flowWithLifecycle(lifecycle)
-            .collectLatestIn(lifecycleScope) { label ->
-                redoItem?.title = label ?: CollectionManager.TR.undoRedo()
-                redoItem?.isEnabled = label != null
-            }
-    }
-
-    private fun setupImmersiveMode(view: View) {
-        val barsToHide =
-            when (Prefs.hideSystemBars) {
-                HideSystemBars.NONE -> return
-                HideSystemBars.STATUS_BAR -> WindowInsetsCompat.Type.statusBars()
-                HideSystemBars.NAVIGATION_BAR -> WindowInsetsCompat.Type.navigationBars()
-                HideSystemBars.ALL -> WindowInsetsCompat.Type.systemBars()
-            }
-
-        val window = requireActivity().window
-        with(WindowInsetsControllerCompat(window, window.decorView)) {
-            hide(barsToHide)
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        }
-
-        val ignoreDisplayCutout = Prefs.ignoreDisplayCutout
-        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val defaultTypes = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
-            val typeMask =
-                if (ignoreDisplayCutout) {
-                    defaultTypes
-                } else {
-                    defaultTypes or WindowInsetsCompat.Type.displayCutout()
-                }
-            val bars = insets.getInsets(typeMask)
-            v.updatePadding(
-                left = bars.left,
-                top = bars.top,
-                right = bars.right,
-                bottom = bars.bottom,
-            )
-            WindowInsetsCompat.CONSUMED
-        }
-    }
-
-    private fun setupFrame(view: View) {
-        if (Prefs.frameStyle == FrameStyle.BOX) {
-            view.findViewById<MaterialCardView>(R.id.webview_container).apply {
-                updateLayoutParams<MarginLayoutParams> {
-                    leftMargin = 0
-                    rightMargin = 0
-                }
-                cardElevation = 0F
-                shapeAppearanceModel = ShapeAppearanceModel() // Remove corners
-            }
-        }
-    }
-
-    private fun setupToolbarPosition(view: View) {
-        if (!resources.isWindowCompact()) return
-        when (Prefs.toolbarPosition) {
-            ToolbarPosition.TOP -> return
-            ToolbarPosition.NONE -> view.findViewById<View>(R.id.tools_layout).isVisible = false
-            ToolbarPosition.BOTTOM -> {
-                val mainLayout = view.findViewById<LinearLayout>(R.id.main_layout)
-                val toolbar = view.findViewById<View>(R.id.tools_layout)
-                mainLayout.removeView(toolbar)
-                mainLayout.addView(toolbar, mainLayout.childCount)
-            }
-        }
-    }
-
-    /**
-     * Updates margins based on the possible combinations
-     * of [Prefs.toolbarPosition] and `Hide answer buttons`
-     */
-    private fun setupMargins(view: View) {
-        val hideAnswerButtons = sharedPrefs().getBoolean(getString(R.string.hide_answer_buttons_key), false)
-        // In big screens, let the menu expand if there are no answer buttons
-        if (hideAnswerButtons && !resources.isWindowCompact()) {
-            val constraintLayout = view.findViewById<ConstraintLayout>(R.id.tools_layout)
-            with(ConstraintSet()) {
-                clone(constraintLayout)
-                clear(R.id.reviewer_menu_view, ConstraintSet.START)
-                connect(
-                    R.id.reviewer_menu_view,
-                    ConstraintSet.START,
-                    R.id.guideline_counts,
-                    ConstraintSet.END,
-                )
-                applyTo(constraintLayout)
-            }
-            return
-        }
-
-        val toolbarPosition = Prefs.toolbarPosition
-        val webViewContainer = view.findViewById<MaterialCardView>(R.id.webview_container)
-        val answerArea = view.findViewById<FrameLayout>(R.id.answer_area)
-        val typeAnswerContainer = view.findViewById<MaterialCardView>(R.id.type_answer_container)
-
-        if (toolbarPosition == ToolbarPosition.BOTTOM) {
-            if (hideAnswerButtons) {
-                webViewContainer.updateLayoutParams<MarginLayoutParams> { bottomMargin = 0 }
-                typeAnswerContainer.updateLayoutParams<MarginLayoutParams> { topMargin = 8F.dp.toPx(requireContext()) }
-            } else {
-                answerArea.updateLayoutParams<MarginLayoutParams> { bottomMargin = 0 }
-            }
-        }
-    }
-
-    private fun setupAnswerTimer(view: View) {
-        val timer = view.findViewById<AnswerTimer>(R.id.timer)
-        timer.isVisible = viewModel.answerTimerStatusFlow.value != null // necessary to handle configuration changes
-        viewModel.answerTimerStatusFlow.collectIn(lifecycleScope) { status ->
-            when (status) {
-                is AnswerTimerStatus.Running -> {
-                    timer.isVisible = true
-                    timer.limitInMs = status.limitInMs
-                    timer.restart()
-                }
-                AnswerTimerStatus.Stopped -> {
-                    timer.isVisible = true
-                    timer.stop()
-                }
-                null -> {
-                    timer.isVisible = false
-                }
-            }
-        }
-    }
-
     override fun onSelectedTags(
         selectedTags: List<String>,
         indeterminateTags: List<String>,
         stateFilter: CardStateFilter,
     ) = viewModel.onEditedTags(selectedTags)
 
-    override fun onCreateWebViewClient(savedInstanceState: Bundle?): WebViewClient = ReviewerWebViewClient(savedInstanceState)
+    override fun onCreateWebViewClient(savedInstanceState: Bundle?): CardViewerWebViewClient = ReviewerWebViewClient(savedInstanceState)
+
+    override fun onCreateWebChromeClient(): CardViewerWebChromeClient = ReviewerWebChromeClient()
 
     private inner class ReviewerWebViewClient(
         savedInstanceState: Bundle?,
     ) : CardViewerWebViewClient(savedInstanceState) {
-        @Suppress("DEPRECATION") // the deprecation suggests using `onScaleChanged` to avoid
-        // race conditions when the scale is being changed. The method is already being used below
-        // for that matter. For only getting the initial scale, it's safe to use the property.
-        // Robolectric crashes with 'java.lang.Integer cannot be cast to class java.lang.Float'
-        private var scale: Float = if (!isRobolectric) webView.scale else 1F
+        private var scale: Float = if (!isRobolectric) webViewLayout.scale else 1F
         private var isScrolling: Boolean = false
         private var isScrollingJob: Job? = null
-        private val gestureMode = TapGestureMode.fromPreference(sharedPrefs())
+        private val gestureParser by lazy {
+            GestureParser(
+                scope = lifecycleScope,
+                isDoubleTapEnabled = bindingMap.isBound(Gesture.DOUBLE_TAP),
+            )
+        }
+        private var hasShownUnsupportedFeatureWarning = false
 
         init {
-            webView.setOnScrollChangeListener { _, _, _, _, _ ->
+            webViewLayout.setOnScrollChangeListener { _, _, _, _, _ ->
                 isScrolling = true
                 isScrollingJob?.cancel()
                 isScrollingJob =
@@ -743,15 +683,36 @@ class ReviewerFragment :
             }
         }
 
-        override fun handleUrl(url: Uri): Boolean {
+        override fun handleUrl(
+            webView: WebView,
+            url: Uri,
+        ): Boolean {
             return when (url.scheme) {
                 "gesture" -> {
-                    val gesture = GestureParser.parse(url, isScrolling, scale, webView, gestureMode) ?: return true
-                    Timber.v("ReviewerFragment::onGesture %s", gesture)
-                    bindingMap.onGesture(gesture)
+                    if (isScrolling) return true
+                    gestureParser.parse(url, scale, webView) { gesture ->
+                        if (gesture == null) return@parse
+                        Timber.v("ReviewerFragment::onGesture %s", gesture)
+                        bindingMap.onGesture(gesture)
+                    }
                     true
                 }
-                else -> super.handleUrl(url)
+                "ankidroid" -> {
+                    when (url.host) {
+                        "show-answer" -> viewModel.onShowAnswer()
+                    }
+                    true
+                }
+                "signal" -> {
+                    if (hasShownUnsupportedFeatureWarning) return true
+                    hasShownUnsupportedFeatureWarning = true
+                    AlertDialog.Builder(requireContext()).show {
+                        setMessage(R.string.feature_not_supported_by_study_screen)
+                        setPositiveButton(R.string.dialog_ok) { _, _ -> }
+                    }
+                    true
+                }
+                else -> super.handleUrl(webView, url)
             }
         }
 
@@ -763,27 +724,45 @@ class ReviewerFragment :
             super.onScaleChanged(view, oldScale, newScale)
             scale = newScale
         }
+
+        override fun onPageFinished(
+            view: WebView?,
+            url: String?,
+        ) {
+            super.onPageFinished(view, url)
+            Prefs.cardZoom.let {
+                if (it == 100) return@let
+                val scale = it / 100.0
+                val script = """document.body.style.zoom = `$scale`;"""
+                view?.evaluateJavascript(script, null)
+            }
+        }
+    }
+
+    private inner class ReviewerWebChromeClient : CardViewerWebChromeClient() {
+        override fun onHideCustomView() {
+            val barsToHide = Prefs.hideSystemBars
+            if (barsToHide == HideSystemBars.NONE) {
+                super.onHideCustomView()
+            } else {
+                val window = requireActivity().window
+                (window.decorView as FrameLayout).removeView(paramView)
+
+                val barsToShowBack =
+                    when (barsToHide) {
+                        HideSystemBars.STATUS_BAR -> WindowInsetsCompat.Type.navigationBars()
+                        HideSystemBars.NAVIGATION_BAR -> WindowInsetsCompat.Type.statusBars()
+                        HideSystemBars.ALL, HideSystemBars.NONE -> return
+                    }
+                with(WindowInsetsControllerCompat(window, window.decorView)) {
+                    show(barsToShowBack)
+                    systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
+            }
+        }
     }
 
     companion object {
         fun getIntent(context: Context): Intent = CardViewerActivity.getIntent(context, ReviewerFragment::class)
-
-        fun getServerPort(): Int {
-            if (!Prefs.useFixedPortInReviewer) return 0
-            return try {
-                ServerSocket(Prefs.reviewerPort)
-                    .use {
-                        it.reuseAddress = true
-                        it.localPort
-                    }.also {
-                        if (Prefs.reviewerPort == 0) {
-                            Prefs.reviewerPort = it
-                        }
-                    }
-            } catch (_: BindException) {
-                Timber.w("Fixed port %d under use. Using dynamic port", Prefs.reviewerPort)
-                0
-            }
-        }
     }
 }

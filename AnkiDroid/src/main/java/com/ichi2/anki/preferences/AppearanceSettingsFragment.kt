@@ -24,16 +24,19 @@ import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
 import com.ichi2.anki.CollectionManager
+import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.R
+import com.ichi2.anki.common.utils.android.showThemedToast
+import com.ichi2.anki.common.utils.android.systemIsInNightMode
 import com.ichi2.anki.deckpicker.BackgroundImage
 import com.ichi2.anki.deckpicker.BackgroundImage.FileSizeResult
 import com.ichi2.anki.launchCatchingTask
-import com.ichi2.anki.showThemedToast
+import com.ichi2.anki.settings.Prefs
+import com.ichi2.anki.settings.enums.AppTheme
 import com.ichi2.anki.snackbar.showSnackbar
+import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.anki.utils.CollectionPreferences
-import com.ichi2.themes.Theme
 import com.ichi2.themes.Themes
-import com.ichi2.themes.Themes.systemIsInNightMode
 import com.ichi2.themes.Themes.updateCurrentTheme
 import com.ichi2.utils.negativeButton
 import com.ichi2.utils.positiveButton
@@ -52,13 +55,14 @@ class AppearanceSettingsFragment : SettingsFragment() {
     override fun initSubscreen() {
         // Configure background
         backgroundImage = requirePreference<Preference>("deckPickerBackground")
+        backgroundImage!!.title = TR.sentenceCase.selectImage
         removeBackgroundPref = requirePreference<Preference>("removeWallPaper")
         backgroundImage!!.onPreferenceClickListener =
             Preference.OnPreferenceClickListener {
                 try {
                     backgroundImageResultLauncher.launch("image/*")
                 } catch (ex: ActivityNotFoundException) {
-                    Timber.w("No app found to handle background preference change request")
+                    Timber.w(ex, "No app found to handle background preference change request")
                     activity?.showSnackbar(R.string.activity_start_failed)
                 }
                 true
@@ -70,56 +74,6 @@ class AppearanceSettingsFragment : SettingsFragment() {
 
         // Initially update visibility based on whether a background exists
         updateRemoveBackgroundVisibility()
-
-        val appThemePref = requirePreference<ListPreference>(R.string.app_theme_key)
-        val dayThemePref = requirePreference<ListPreference>(R.string.day_theme_key)
-        val nightThemePref = requirePreference<ListPreference>(R.string.night_theme_key)
-        val themeIsFollowSystem = appThemePref.value == Themes.FOLLOW_SYSTEM_MODE
-
-        // Remove follow system options in android versions which do not have system dark mode
-        // When minSdk reaches 29, the only necessary change is to remove this if-block
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            dayThemePref.isVisible = false
-            nightThemePref.isVisible = false
-
-            // Drop "Follow system" option (the first one)
-            appThemePref.entries = resources.getStringArray(R.array.app_theme_labels).drop(1).toTypedArray()
-            appThemePref.entryValues = resources.getStringArray(R.array.app_theme_values).drop(1).toTypedArray()
-            if (themeIsFollowSystem) {
-                appThemePref.value = Theme.fallback.id
-            }
-        }
-        dayThemePref.isEnabled = themeIsFollowSystem
-        nightThemePref.isEnabled = themeIsFollowSystem
-
-        appThemePref.setOnPreferenceChangeListener { newValue ->
-            val selectedThemeIsFollowSystem = newValue == Themes.FOLLOW_SYSTEM_MODE
-            dayThemePref.isEnabled = selectedThemeIsFollowSystem
-            nightThemePref.isEnabled = selectedThemeIsFollowSystem
-
-            // Only restart if theme has changed
-            if (newValue != appThemePref.value) {
-                val previousThemeId = Themes.currentTheme.id
-                appThemePref.value = newValue.toString()
-                updateCurrentTheme(requireContext())
-
-                if (previousThemeId != Themes.currentTheme.id) {
-                    ActivityCompat.recreate(requireActivity())
-                }
-            }
-        }
-
-        dayThemePref.setOnPreferenceChangeListener { newValue ->
-            if (newValue != dayThemePref.value && !systemIsInNightMode(requireContext()) && newValue != Themes.currentTheme.id) {
-                ActivityCompat.recreate(requireActivity())
-            }
-        }
-
-        nightThemePref.setOnPreferenceChangeListener { newValue ->
-            if (newValue != nightThemePref.value && systemIsInNightMode(requireContext()) && newValue != Themes.currentTheme.id) {
-                ActivityCompat.recreate(requireActivity())
-            }
-        }
 
         // Show estimate time
         // Represents the collection pref "estTime": i.e.
@@ -149,6 +103,9 @@ class AppearanceSettingsFragment : SettingsFragment() {
                 launchCatchingTask { CollectionPreferences.setHideAudioPlayButtons(!newValue) }
             }
         }
+
+        setupThemePreferences()
+        setupNewStudyScreenSettings()
     }
 
     private fun updateRemoveBackgroundVisibility() {
@@ -167,6 +124,54 @@ class AppearanceSettingsFragment : SettingsFragment() {
                 }
             }
             negativeButton(R.string.dialog_keep)
+        }
+    }
+
+    private fun setupThemePreferences() {
+        val appTheme = Prefs.appTheme
+        val appThemePref = requirePreference<ListPreference>(R.string.app_theme_key)
+        val dayThemePref = requirePreference<ListPreference>(R.string.day_theme_key)
+        val nightThemePref = requirePreference<ListPreference>(R.string.night_theme_key)
+
+        // Remove follow system options in android versions which do not have system dark mode
+        // When minSdk reaches 29, the only necessary change is to remove this if-block
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            // Drop "Follow system" option (the first one)
+            appThemePref.entries = resources.getStringArray(R.array.app_theme_labels).drop(1).toTypedArray()
+            appThemePref.entryValues = resources.getStringArray(R.array.app_theme_values).drop(1).toTypedArray()
+            if (appTheme == AppTheme.FOLLOW_SYSTEM) {
+                appThemePref.value = getString(Themes.currentTheme.entryResId)
+            }
+        }
+
+        appThemePref.setOnPreferenceChangeListener { newValue ->
+            if (newValue != appThemePref.value) {
+                val previousThemeId = Themes.currentTheme.styleResId
+                appThemePref.value = newValue
+                updateCurrentTheme(requireContext())
+
+                if (previousThemeId != Themes.currentTheme.styleResId) {
+                    ActivityCompat.recreate(requireActivity())
+                }
+            }
+        }
+
+        dayThemePref.setOnPreferenceChangeListener { newValue ->
+            if (
+                newValue != dayThemePref.value &&
+                (appTheme == AppTheme.DAY || (appTheme == AppTheme.FOLLOW_SYSTEM && !systemIsInNightMode(requireContext())))
+            ) {
+                ActivityCompat.recreate(requireActivity())
+            }
+        }
+
+        nightThemePref.setOnPreferenceChangeListener { newValue ->
+            if (
+                newValue != nightThemePref.value &&
+                (appTheme == AppTheme.NIGHT || (appTheme == AppTheme.FOLLOW_SYSTEM && systemIsInNightMode(requireContext())))
+            ) {
+                ActivityCompat.recreate(requireActivity())
+            }
         }
     }
 
@@ -206,4 +211,28 @@ class AppearanceSettingsFragment : SettingsFragment() {
                 showSnackbar(getString(R.string.error_selecting_image, e.localizedMessage))
             }
         }
+
+    private fun setupNewStudyScreenSettings() {
+        if (!Prefs.isNewStudyScreenEnabled) return
+        for (key in legacyStudyScreenSettings) {
+            val keyString = getString(key)
+            findPreference<Preference>(keyString)?.isVisible = false
+        }
+    }
+
+    companion object {
+        val legacyStudyScreenSettings =
+            listOf(
+                R.string.study_screen_category_key,
+                R.string.custom_buttons_link_preference,
+                R.string.fullscreen_mode_preference,
+                R.string.center_vertically_preference,
+                R.string.show_estimates_preference,
+                R.string.answer_buttons_position_preference,
+                R.string.show_topbar_preference,
+                R.string.show_eta_preference,
+                R.string.show_audio_play_buttons_key,
+                R.string.show_deck_title_key,
+            )
+    }
 }

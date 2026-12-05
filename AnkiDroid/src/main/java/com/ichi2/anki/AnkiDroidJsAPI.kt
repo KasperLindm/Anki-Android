@@ -1,28 +1,26 @@
-/****************************************************************************************
- * Copyright (c) 2020 David Allison <davidallisongithub@gmail.com>                      *
- * Copyright (c) 2020 Mani infinyte01@gmail.com                                         *
- *                                                                                      *
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see http://www.gnu.org/licenses/>.                            *
- *                                                                                      *
- * *************************************************************************************/
+/*
+ * Copyright (c) 2020 David Allison <davidallisongithub@gmail.com>
+ * Copyright (c) 2020 Mani infinyte01@gmail.com
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program.  If not, see http://www.gnu.org/licenses/>.
+ */
 
 package com.ichi2.anki
 
 import android.content.Context
 import android.content.Intent
-import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import anki.scheduler.CardAnswer.Rating
 import com.github.zafarkhaja.semver.Version
 import com.google.android.material.snackbar.Snackbar
 import com.ichi2.anki.AnkiDroidJsAPIConstants.ANKI_JS_ERROR_CODE_BURT_NOTE
@@ -35,20 +33,21 @@ import com.ichi2.anki.AnkiDroidJsAPIConstants.ANKI_JS_ERROR_CODE_SUSPEND_CARD
 import com.ichi2.anki.AnkiDroidJsAPIConstants.ANKI_JS_ERROR_CODE_SUSPEND_NOTE
 import com.ichi2.anki.AnkiDroidJsAPIConstants.flagCommands
 import com.ichi2.anki.CollectionManager.withCol
+import com.ichi2.anki.browser.search.SearchString
 import com.ichi2.anki.cardviewer.ViewerCommand
 import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.common.utils.ext.stringIterable
+import com.ichi2.anki.libanki.Card
+import com.ichi2.anki.libanki.Collection
+import com.ichi2.anki.libanki.Decks
+import com.ichi2.anki.libanki.Note
+import com.ichi2.anki.libanki.SortOrder
 import com.ichi2.anki.model.CardsOrNotes
 import com.ichi2.anki.servicelayer.rescheduleCards
 import com.ichi2.anki.servicelayer.resetCards
 import com.ichi2.anki.snackbar.setMaxLines
 import com.ichi2.anki.snackbar.showSnackbar
-import com.ichi2.libanki.Card
-import com.ichi2.libanki.Collection
-import com.ichi2.libanki.Decks
-import com.ichi2.libanki.Note
-import com.ichi2.libanki.SortOrder
-import com.ichi2.libanki.sched.Ease
 import com.ichi2.utils.NetworkUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -149,7 +148,7 @@ open class AnkiDroidJsAPI(
         activity.showSnackbar(snackbarMsg, Snackbar.LENGTH_INDEFINITE) {
             setMaxLines(3)
             setAction(R.string.reviewer_invalid_api_version_visit_documentation) {
-                activity.openUrl("https://github.com/ankidroid/Anki-Android/wiki".toUri())
+                activity.openUrl("https://github.com/ankidroid/Anki-Android/wiki")
             }
         }
     }
@@ -252,7 +251,7 @@ open class AnkiDroidJsAPI(
             "setCardDue" -> {
                 try {
                     val days = apiParams.toInt()
-                    if (days < 0 || days > 9999) {
+                    if (days !in 0..9999) {
                         showDeveloperContact(ANKI_JS_ERROR_CODE_SET_DUE, apiContract.cardSuppliedDeveloperContact)
                         return@withContext convertToByteArray(apiContract, false)
                     }
@@ -260,7 +259,7 @@ open class AnkiDroidJsAPI(
                         activity.rescheduleCards(listOf(currentCard.id), days)
                     }
                     return@withContext convertToByteArray(apiContract, true)
-                } catch (e: NumberFormatException) {
+                } catch (_: NumberFormatException) {
                     showDeveloperContact(ANKI_JS_ERROR_CODE_SET_DUE, apiContract.cardSuppliedDeveloperContact)
                     return@withContext convertToByteArray(apiContract, false)
                 }
@@ -351,19 +350,19 @@ open class AnkiDroidJsAPI(
                 convertToByteArray(apiContract, true)
             }
             "answerEase1" -> {
-                activity.flipOrAnswerCard(Ease.AGAIN)
+                activity.flipOrAnswerCard(Rating.AGAIN)
                 convertToByteArray(apiContract, true)
             }
             "answerEase2" -> {
-                activity.flipOrAnswerCard(Ease.HARD)
+                activity.flipOrAnswerCard(Rating.HARD)
                 convertToByteArray(apiContract, true)
             }
             "answerEase3" -> {
-                activity.flipOrAnswerCard(Ease.GOOD)
+                activity.flipOrAnswerCard(Rating.GOOD)
                 convertToByteArray(apiContract, true)
             }
             "answerEase4" -> {
-                activity.flipOrAnswerCard(Ease.EASY)
+                activity.flipOrAnswerCard(Rating.EASY)
                 convertToByteArray(apiContract, true)
             }
 
@@ -461,9 +460,10 @@ open class AnkiDroidJsAPI(
         withContext(Dispatchers.Main) {
             val cards =
                 try {
-                    searchForRows(apiContract.cardSuppliedData, SortOrder.UseCollectionOrdering(), CardsOrNotes.CARDS)
+                    val searchString = withCol { SearchString.fromUserInput(apiContract.cardSuppliedData) }.getOrThrow()
+                    searchForRows(searchString, SortOrder.UseCollectionOrdering, CardsOrNotes.CARDS)
                         .map { withCol { getCard(it.cardOrNoteId) } }
-                } catch (exc: Exception) {
+                } catch (_: Exception) {
                     activity.webView!!.evaluateJavascript(
                         "console.log('${context.getString(R.string.search_card_js_api_no_results)}')",
                         null,

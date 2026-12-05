@@ -1,20 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-
 plugins {
-    id("kotlin")
-}
-
-tasks.withType(JavaCompile::class).configureEach {
-    sourceCompatibility = JavaVersion.VERSION_11.toString()
-    targetCompatibility = JavaVersion.VERSION_11.toString()
-}
-
-tasks.withType(KotlinCompile::class).all {
-    compilerOptions {
-        // starting with AGP 7.4.0 we need to target JVM 11 bytecode
-        jvmTarget = JvmTarget.JVM_11
-    }
+    id("ankidroid.jvm.library")
 }
 
 dependencies {

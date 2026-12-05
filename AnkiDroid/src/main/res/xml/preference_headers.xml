@@ -20,6 +20,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:title="@string/settings"
     tools:context=".preferences.HeaderFragment">
 
     <com.bytehamster.lib.preferencesearch.SearchPreference
@@ -34,6 +35,15 @@
         android:key="@string/pref_general_screen_key"
         app:summaryEntries="@array/general_summary_entries">
     </com.ichi2.preferences.HeaderPreference>
+
+
+    <com.ichi2.preferences.HeaderPreference
+        android:fragment="com.ichi2.anki.preferences.ReviewerOptionsFragment"
+        android:title="@string/new_study_screen"
+        android:icon="@drawable/ic_cards_star"
+        android:key="@string/new_reviewer_options_key"
+        app:summaryEntries="@array/study_screen_summary_entries"
+        />
 
     <!-- Reviewing Preferences -->
     <com.ichi2.preferences.HeaderPreference
@@ -79,6 +89,13 @@
         app:summaryEntries="@array/appearance_summary_entries">
     </com.ichi2.preferences.HeaderPreference>
 
+    <!-- Switch Profile Preferences  -->
+    <com.ichi2.preferences.HeaderPreference
+        android:key="@string/pref_switch_profile_screen_key"
+        android:title="Switch Profile"
+        android:icon="@drawable/ic_switch_profile"
+        android:fragment="com.ichi2.anki.preferences.profiles.SwitchProfilesFragment" />
+
     <!-- Keybinding preferences -->
     <com.ichi2.preferences.HeaderPreference
         android:fragment="com.ichi2.anki.preferences.ControlsSettingsFragment"
@@ -115,18 +132,10 @@
     </com.ichi2.preferences.HeaderPreference>
 
     <com.ichi2.preferences.HeaderPreference
-        android:fragment="com.ichi2.anki.preferences.ReviewerOptionsFragment"
-        android:title="@string/new_study_screen"
-        android:icon="@drawable/ic_cards_star"
-        android:key="@string/new_reviewer_options_key"
-        app:summaryEntries="@array/study_screen_summary_entries"
-        />
-
-    <com.ichi2.preferences.HeaderPreference
-        android:key="@string/pref_dev_options_screen_key"
+        android:key="@string/pref_developer_options_screen_key"
         android:title="@string/pref_cat_dev_options"
         android:icon="@drawable/ic_code"
-        android:fragment="com.ichi2.anki.preferences.DevOptionsFragment"
+        android:fragment="com.ichi2.anki.preferences.DeveloperOptionsFragment"
         app:isPreferenceVisible="false">
     </com.ichi2.preferences.HeaderPreference>
     <!-- About -->

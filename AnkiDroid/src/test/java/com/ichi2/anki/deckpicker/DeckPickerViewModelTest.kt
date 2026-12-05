@@ -24,11 +24,10 @@ import anki.card_rendering.emptyCardsReport
 import app.cash.turbine.test
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.RobolectricTest
-import com.ichi2.libanki.Consts
-import com.ichi2.libanki.DeckId
-import com.ichi2.libanki.Note
-import com.ichi2.libanki.emptyCids
-import com.ichi2.libanki.undoStatus
+import com.ichi2.anki.libanki.Consts
+import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.libanki.Note
+import com.ichi2.anki.libanki.emptyCids
 import com.ichi2.testutils.ensureOpsExecuted
 import org.hamcrest.CoreMatchers.not
 import org.hamcrest.MatcherAssert.assertThat
@@ -36,6 +35,7 @@ import org.hamcrest.Matchers.equalTo
 import org.junit.Test
 import org.junit.runner.RunWith
 import timber.log.Timber
+import kotlin.test.assertEquals
 
 /** Test of [DeckPickerViewModel] */
 @RunWith(AndroidJUnit4::class)
@@ -183,5 +183,60 @@ class DeckPickerViewModelTest : RobolectricTest() {
 
     companion object {
         private const val EXPECTED_CARDS: Int = 3
+    }
+
+    @Test
+    fun `ensure collapsed decks are also deleted`() {
+        runTest {
+            val deckIdA = addDeck("A")
+            val subDeckIdA1 = addDeck("A::A1")
+            val subDeckIdA2 = addDeck("A::A2")
+            // add other decks as well as control
+            addDeck("B")
+            addDeck("B:B1")
+            viewModel.flowOfDisableShortcuts.test {
+                viewModel.reloadDeckCounts().join()
+                viewModel.disableDeckAndChildrenShortcuts(deckIdA)
+                val actual = awaitItem()
+                val expected =
+                    listOf(
+                        deckIdA.toString(),
+                        subDeckIdA1.toString(),
+                        subDeckIdA2.toString(),
+                    )
+                assertEquals(expected, actual)
+            }
+        }
+    }
+
+    @Test
+    fun `request context menu - flow`() {
+        runTest {
+            val deckId = addDeck("Deck A")
+
+            viewModel.flowOfShowContextMenu.test {
+                viewModel.requestContextMenu(deckId).join()
+
+                assertEquals(deckId, awaitItem())
+            }
+        }
+    }
+
+    @Test
+    fun `request right click context menu - flow`() {
+        runTest {
+            val deckId = addDeck("Deck B")
+            val x = 10f
+            val y = 20f
+
+            viewModel.flowOfShowRightClickContextMenu.test {
+                viewModel.requestRightClickContextMenu(deckId, x, y).join()
+
+                val item = awaitItem()
+                assertEquals(deckId, item.deckId)
+                assertEquals(x, item.x)
+                assertEquals(y, item.y)
+            }
+        }
     }
 }

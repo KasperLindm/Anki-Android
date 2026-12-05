@@ -20,12 +20,14 @@ import android.content.Context
 import androidx.annotation.CheckResult
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.ichi2.anki.CollectionManager
-import com.ichi2.anki.CrashReportService.sendExceptionReport
-import com.ichi2.anki.dialogs.DatabaseErrorDialog
+import com.ichi2.anki.common.crashreporting.CrashReportService.sendExceptionReport
+import com.ichi2.anki.exception.UnknownDatabaseVersionException
+import com.ichi2.anki.libanki.DB
 import net.ankiweb.rsdroid.Backend
 import net.ankiweb.rsdroid.database.AnkiSupportSQLiteDatabase
 import timber.log.Timber
 import java.io.File
+import java.io.FileNotFoundException
 
 /**
  * Open a connection using the system framework.
@@ -34,7 +36,7 @@ import java.io.File
 fun createDatabaseUsingAndroidFramework(
     context: Context,
     path: File,
-): AnkiDroidDB {
+): DB {
     val db =
         AnkiSupportSQLiteDatabase.withFramework(
             context,
@@ -43,7 +45,34 @@ fun createDatabaseUsingAndroidFramework(
         )
     db.disableWriteAheadLogging()
     db.query("PRAGMA synchronous = 2")
-    return AnkiDroidDB(db)
+    return DB(db)
+}
+
+/**
+ * Returns the schema version of the collection database at [collectionFile].
+ *
+ * The backend can't open a schema version outside its supported range, so this falls back to a
+ * plain framework SQLite connection.
+ *
+ * @throws UnknownDatabaseVersionException
+ */
+fun getDatabaseVersion(
+    context: Context,
+    collectionFile: File,
+): Int {
+    if (!collectionFile.exists()) {
+        throw UnknownDatabaseVersionException(FileNotFoundException(collectionFile.absolutePath))
+    }
+    var db: DB? = null
+    return try {
+        db = createDatabaseUsingAndroidFramework(context, collectionFile)
+        db.queryScalar("SELECT ver FROM col")
+    } catch (e: Exception) {
+        Timber.w(e, "Couldn't open the database to obtain collection version!")
+        throw UnknownDatabaseVersionException(e)
+    } finally {
+        db?.close()
+    }
 }
 
 /**
@@ -51,7 +80,7 @@ fun createDatabaseUsingAndroidFramework(
  * Caller is responsible for opening&closing the database.
  */
 @CheckResult
-fun createDatabaseUsingRustBackend(backend: Backend): AnkiDroidDB = AnkiDroidDB(AnkiSupportSQLiteDatabase.withRustBackend(backend))
+fun createDatabaseUsingRustBackend(backend: Backend): DB = DB(AnkiSupportSQLiteDatabase.withRustBackend(backend))
 
 /**
  * The default AnkiDroid SQLite database callback.
@@ -81,6 +110,6 @@ private class SupportSQLiteOpenHelperCallback(
         )
         Timber.i("closeCollection: %s", "Database corrupted")
         CollectionManager.closeCollectionBlocking()
-        DatabaseErrorDialog.databaseCorruptFlag = true
+        DatabaseCorruption.isDetected = true
     }
 }

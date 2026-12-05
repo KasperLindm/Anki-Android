@@ -17,43 +17,43 @@ package com.ichi2.anki.preferences
 
 import android.os.Bundle
 import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
 import com.bytehamster.lib.preferencesearch.SearchConfiguration
 import com.bytehamster.lib.preferencesearch.SearchPreference
 import com.ichi2.anki.BuildConfig
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.R
-import com.ichi2.anki.reviewreminders.ScheduleReminders
+import com.ichi2.anki.common.android.AdaptionUtil
+import com.ichi2.anki.compat.CompatHelper
+import com.ichi2.anki.preferences.profiles.SwitchProfilesFragment
+import com.ichi2.anki.preferences.reviewer.ReviewerMenuSettingsFragment
+import com.ichi2.anki.reviewreminders.ReviewReminderScope
+import com.ichi2.anki.reviewreminders.ScheduleRemindersFragment
 import com.ichi2.anki.settings.Prefs
-import com.ichi2.anki.ui.internationalization.toSentenceCase
-import com.ichi2.anki.utils.ext.sharedPrefs
-import com.ichi2.anki.utils.isWindowCompact
-import com.ichi2.compat.CompatHelper
+import com.ichi2.anki.ui.internationalization.sentenceCase
 import com.ichi2.preferences.HeaderPreference
-import com.ichi2.utils.AdaptionUtil
 import timber.log.Timber
 
-class HeaderFragment :
-    PreferenceFragmentCompat(),
-    TitleProvider {
-    override val title: CharSequence
-        get() = getString(R.string.settings)
+class HeaderFragment : SettingsFragment() {
+    override val analyticsScreenNameConstant: String
+        get() = "prefs.initialPage"
+    override val preferenceResource: Int
+        get() = R.xml.preference_headers
 
     private var highlightedPreferenceKey: String = ""
 
-    override fun onCreatePreferences(
-        savedInstanceState: Bundle?,
-        rootKey: String?,
-    ) {
-        setPreferencesFromResource(R.xml.preference_headers, rootKey)
-
+    override fun initSubscreen() {
         requirePreference<HeaderPreference>(R.string.pref_backup_limits_screen_key)
             .title = TR.preferencesBackups()
+
+        requirePreference<HeaderPreference>(R.string.pref_sync_screen_key).summary =
+            HeaderPreference.buildHeaderSummary(
+                TR.sentenceCase.ankiWebAccount,
+                getString(R.string.automatic_sync_choice),
+            )
 
         requirePreference<Preference>(R.string.pref_advanced_screen_key).apply {
             if (AdaptionUtil.isXiaomiRestrictedLearningDevice) {
@@ -61,50 +61,38 @@ class HeaderFragment :
             }
         }
 
-        requirePreference<Preference>(R.string.pref_dev_options_screen_key)
-            .isVisible = Prefs.isDevOptionsEnabled
-
-        requirePreference<HeaderPreference>(R.string.new_reviewer_options_key)
-            .isVisible = sharedPrefs().getBoolean(getString(R.string.new_reviewer_pref_key), false)
+        requirePreference<Preference>(R.string.pref_developer_options_screen_key)
+            .isVisible = Prefs.isDeveloperOptionsEnabled
 
         requirePreference<HeaderPreference>(R.string.pref_review_reminders_screen_key)
             .setOnPreferenceClickListener {
                 Timber.i("HeaderFragment:: edit review reminders button pressed")
-                val intent = ScheduleReminders.getIntent(requireContext(), true)
+                val intent = ScheduleRemindersFragment.getIntent(requireContext(), ReviewReminderScope.Global)
                 startActivity(intent)
                 true
             }
 
-        val reviewRemindersEnabled = requireContext().sharedPrefs().getBoolean(getString(R.string.pref_new_notifications), false)
-        requirePreference<HeaderPreference>(R.string.pref_review_reminders_screen_key)
-            .isVisible = reviewRemindersEnabled
-        requirePreference<HeaderPreference>(R.string.pref_notifications_screen_key)
-            .isVisible = !reviewRemindersEnabled
+        requirePreference<HeaderPreference>(R.string.pref_review_reminders_screen_key).isVisible = Prefs.newReviewRemindersEnabled
+        requirePreference<HeaderPreference>(R.string.pref_notifications_screen_key).isVisible = !Prefs.newReviewRemindersEnabled
+        requirePreference<HeaderPreference>(R.string.pref_switch_profile_screen_key).isVisible = Prefs.switchProfileEnabled
 
         configureSearchBar(
             requireActivity() as AppCompatActivity,
             requirePreference<SearchPreference>(R.string.search_preference_key).searchConfiguration,
         )
+    }
 
-        if (settingsIsSplit) {
-            parentFragmentManager.findFragmentById(R.id.settings_container)?.let {
-                val key = getHeaderKeyForFragment(it) ?: return@let
-                highlightPreference(key)
-            }
-
-            parentFragmentManager.addOnBackStackChangedListener {
-                if (!isAdded) return@addOnBackStackChangedListener
-                val fragment =
-                    parentFragmentManager.findFragmentById(R.id.settings_container)
-                        ?: return@addOnBackStackChangedListener
-
-                val key = getHeaderKeyForFragment(fragment) ?: return@addOnBackStackChangedListener
-                highlightPreference(key)
-            }
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onViewCreated(view, savedInstanceState)
+        binding.toolbar.setNavigationOnClickListener {
+            requireActivity().finish()
         }
     }
 
-    private fun highlightPreference(
+    fun highlightPreference(
         @StringRes keyRes: Int,
     ) {
         val key = getString(keyRes)
@@ -113,28 +101,18 @@ class HeaderFragment :
         highlightedPreferenceKey = key
     }
 
-    override fun onViewCreated(
-        view: View,
-        savedInstanceState: Bundle?,
-    ) {
-        super.onViewCreated(view, savedInstanceState)
-        // use the same fragment container to search in case there is a navigation container
-        requirePreference<SearchPreference>(R.string.search_preference_key)
-            .searchConfiguration
-            .setFragmentContainerViewId((view.parent as? ViewGroup)?.id ?: R.id.settings_container)
-    }
-
     companion object {
         fun configureSearchBar(
             activity: AppCompatActivity,
             searchConfiguration: SearchConfiguration,
         ) {
-            val setDuePreferenceTitle = TR.actionsSetDueDate().toSentenceCase(activity, R.string.sentence_set_due_date)
+            val setDuePreferenceTitle = with(activity) { TR.sentenceCase.setDueDate }
             with(searchConfiguration) {
                 setActivity(activity)
                 setBreadcrumbsEnabled(true)
                 setFuzzySearchEnabled(false)
                 setHistoryEnabled(true)
+                setFragmentContainerViewId(android.R.id.list_container)
 
                 index(R.xml.preferences_general)
                 index(R.xml.preferences_reviewing)
@@ -142,19 +120,28 @@ class HeaderFragment :
                 index(R.xml.preferences_custom_sync_server)
                     .addBreadcrumb(R.string.pref_cat_sync)
 
-                if (activity.sharedPrefs().getBoolean(activity.getString(R.string.pref_new_notifications), false)) {
+                if (Prefs.newReviewRemindersEnabled) {
                     searchConfiguration
                         .indexItem()
                         .withKey(activity.getString(R.string.pref_review_reminders_screen_key))
                         .withTitle("Review reminders")
+                        .withResId(R.xml.preference_headers)
                 } else {
                     index(R.xml.preferences_notifications)
                 }
 
                 index(R.xml.preferences_appearance)
-                index(R.xml.preferences_custom_buttons)
-                    .addBreadcrumb(R.string.pref_cat_appearance)
+                if (!Prefs.isNewStudyScreenEnabled) {
+                    index(R.xml.preferences_custom_buttons)
+                        .addBreadcrumb(R.string.pref_cat_appearance)
+                }
                 index(R.xml.preferences_controls)
+                index(R.xml.preferences_reviewer_controls)
+                    .addBreadcrumb(activity.getString(R.string.pref_cat_controls))
+                    .addBreadcrumb(activity.getString(R.string.pref_controls_reviews_tab))
+                index(R.xml.preferences_previewer_controls)
+                    .addBreadcrumb(activity.getString(R.string.pref_cat_controls))
+                    .addBreadcrumb(activity.getString(R.string.pref_controls_previews_tab))
                 index(R.xml.preferences_accessibility)
                 index(R.xml.preferences_backup_limits)
                 ignorePreference(activity.getString(R.string.pref_backups_help_key))
@@ -197,13 +184,15 @@ class HeaderFragment :
                     .addBreadcrumb(activity.getString(R.string.pref_cat_general))
                     .addBreadcrumb(activity.getString(R.string.pref_cat_system_wide))
 
-                indexItem()
-                    .withKey(activity.getString(R.string.show_audio_play_buttons_key))
-                    .withTitle(
-                        TR.preferencesShowPlayButtonsOnCardsWith(),
-                    ).withResId(R.xml.preferences_appearance)
-                    .addBreadcrumb(activity.getString(R.string.pref_cat_appearance))
-                    .addBreadcrumb(activity.getString(R.string.pref_cat_reviewer))
+                if (!Prefs.isNewStudyScreenEnabled) {
+                    indexItem()
+                        .withKey(activity.getString(R.string.show_audio_play_buttons_key))
+                        .withTitle(
+                            TR.preferencesShowPlayButtonsOnCardsWith(),
+                        ).withResId(R.xml.preferences_appearance)
+                        .addBreadcrumb(activity.getString(R.string.pref_cat_appearance))
+                        .addBreadcrumb(activity.getString(R.string.pref_cat_reviewer))
+                }
 
                 indexItem()
                     .withKey(activity.getString(R.string.one_way_sync_key))
@@ -218,32 +207,43 @@ class HeaderFragment :
             // Some preferences and categories are only shown conditionally,
             // so they should be searchable based on the same conditions
 
-            /** From [HeaderFragment.onCreatePreferences] */
-            if (Prefs.isDevOptionsEnabled) {
-                searchConfiguration.index(R.xml.preferences_dev_options)
-                /** From [DevOptionsFragment.initSubscreen] */
+            // From [HeaderFragment.onCreatePreferences]
+            if (Prefs.isDeveloperOptionsEnabled) {
+                searchConfiguration.index(R.xml.preferences_developer_options)
+                // From [DeveloperOptionsFragment.initSubscreen]
                 if (BuildConfig.DEBUG) {
-                    searchConfiguration.ignorePreference(activity.getString(R.string.dev_options_enabled_by_user_key))
+                    searchConfiguration.ignorePreference(activity.getString(R.string.developer_options_enabled_by_user_key))
                 }
             }
 
-            /** From [HeaderFragment.onCreatePreferences] */
+            // From [HeaderFragment.onCreatePreferences]
             if (!AdaptionUtil.isXiaomiRestrictedLearningDevice) {
                 searchConfiguration.index(R.xml.preferences_advanced)
             }
 
-            /** From [NotificationsSettingsFragment.initSubscreen] */
+            // From [NotificationsSettingsFragment.initSubscreen]
             if (AdaptionUtil.isXiaomiRestrictedLearningDevice) {
                 searchConfiguration.ignorePreference(activity.getString(R.string.pref_notifications_vibrate_key))
                 searchConfiguration.ignorePreference(activity.getString(R.string.pref_notifications_blink_key))
             }
 
-            /** From [AdvancedSettingsFragment.removeUnnecessaryAdvancedPrefs] */
+            // From [AdvancedSettingsFragment.removeUnnecessaryAdvancedPrefs]
             if (!CompatHelper.hasScrollKeys()) {
                 searchConfiguration.ignorePreference(activity.getString(R.string.double_scrolling_gap_key))
             }
 
             searchConfiguration.ignorePreference(activity.getString(R.string.user_actions_controls_category_key))
+
+            if (Prefs.isNewStudyScreenEnabled) {
+                searchConfiguration.index(R.xml.preferences_reviewer)
+                val legacySettings =
+                    AdvancedSettingsFragment.legacyStudyScreenSettings + AccessibilitySettingsFragment.legacyStudyScreenSettings +
+                        AppearanceSettingsFragment.legacyStudyScreenSettings + ControlsSettingsFragment.legacyStudyScreenSettings
+                for (key in legacySettings) {
+                    val keyString = activity.getString(key)
+                    searchConfiguration.ignorePreference(keyString)
+                }
+            }
         }
 
         /**
@@ -264,18 +264,11 @@ class HeaderFragment :
                 is AccessibilitySettingsFragment -> R.string.pref_accessibility_screen_key
                 is BackupLimitsSettingsFragment -> R.string.pref_backup_limits_screen_key
                 is AdvancedSettingsFragment -> R.string.pref_advanced_screen_key
-                is ReviewerOptionsFragment -> R.string.new_reviewer_options_key
-                is DevOptionsFragment -> R.string.pref_dev_options_screen_key
+                is ReviewerOptionsFragment, is ReviewerMenuSettingsFragment -> R.string.new_reviewer_options_key
+                is DeveloperOptionsFragment -> R.string.pref_developer_options_screen_key
                 is AboutFragment -> R.string.about_screen_key
+                is SwitchProfilesFragment -> R.string.pref_switch_profile_screen_key
                 else -> null
             }
     }
 }
-
-/**
- * Whether the Settings view is split in two.
- * If so, the left side contains the list of all preference categories, and the right side contains the category currently opened.
- * Otherwise, the same view is used to show the list of categories first, and then one specific category.
- */
-val Fragment.settingsIsSplit
-    get() = !resources.isWindowCompact()

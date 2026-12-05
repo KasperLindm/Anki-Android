@@ -30,7 +30,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.graphics.toColorInt
 import com.ichi2.immersivePlugin.ImKitSetting.ImmersiveKitSettings
 import com.ichi2.immersivePlugin.ImKitSetting.saveNotetypeSettings
-import com.ichi2.libanki.Card
+import com.ichi2.anki.libanki.Card
 
 object ImKitDialogUi {
     fun showImmersiveKitDialog(

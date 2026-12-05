@@ -19,11 +19,12 @@ import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.annotation.StringRes
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.ConfigurationCompat
 import androidx.fragment.app.Fragment
-import com.ichi2.anki.AnkiDroidApp
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.R
+import com.ichi2.anki.common.android.appContext
+import com.ichi2.anki.common.preferences.sharedPrefs
+import com.ichi2.anki.compat.CompatHelper
 import net.ankiweb.rsdroid.BackendFactory
 import java.util.Locale
 
@@ -103,17 +104,13 @@ object LanguageUtil {
             // Hungarian
             "Magyar" to "hu",
             // Armenian (Armenia)
-            "Hայերեն (Հայաստան)" to "hy-AM",
+            "Հայերեն (Հայաստան)" to "hy-AM",
             // Indonesian
             "Indonesia" to "ind",
-            // Icelandic
-            "íslenska" to "is",
             // Italian
             "Italiano" to "it",
             // Japanese
             "日本語" to "ja",
-            // Javanese
-            "Jawa" to "jv",
             // Georgian
             "ქართული" to "ka",
             // Kazakh
@@ -176,18 +173,12 @@ object LanguageUtil {
             "Shqip" to "sq",
             // Serbian
             "Српски" to "sr",
-            // Swati
-            "Swati" to "ss",
             // Swedish (Sweden)
             "Svenska (Sverige)" to "sv-SE",
-            // Swahili
-            "Kiswahili" to "sw",
             // Tamil
             "தமிழ்" to "ta",
             // Telugu
             "తెలుగు" to "te",
-            // Tajik
-            "Тоҷикӣ" to "tg",
             // Tagalog
             "Tagalog" to "tgl",
             // Thai
@@ -195,11 +186,7 @@ object LanguageUtil {
             // Tigrinya
             "ትግርኛ" to "ti",
             // Tswana
-            "Tswana" to "tn",
-            // Turkish
             "Türkçe" to "tr",
-            // Tsonga
-            "Tsonga" to "ts",
             // Tatar (Russia)
             "Татар (Россия)" to "tt-RU",
             // Uyghur
@@ -210,22 +197,12 @@ object LanguageUtil {
             "اردو (پاکستان)" to "ur-PK",
             // Uzbek
             "Oʻzbekcha" to "uz",
-            // Venda
-            "Venda" to "ve",
             // Vietnamese
             "Tiếng Việt" to "vi",
-            // Wolof
-            "Wolof" to "wo",
-            // Xhosa
-            "isiXhosa" to "xh",
-            // Cantonese
-            "粵語" to "yue",
             // Chinese (China)
             "中文 (中国)" to "zh-CN",
             // Chinese (Taiwan)
             "中文 (台灣)" to "zh-TW",
-            // Zulu
-            "isiZulu" to "zu",
         )
 
     /** Backend languages; may not include recently added ones.
@@ -352,7 +329,7 @@ object LanguageUtil {
     /** If locale is not provided, the current locale will be used. */
     fun setDefaultBackendLanguages(languageTag: String? = null) {
         val langCode =
-            languageTag ?: AnkiDroidApp.instance
+            languageTag ?: appContext
                 .sharedPrefs()
                 .getString("language", SYSTEM_LANGUAGE_TAG)!!
 
@@ -371,7 +348,6 @@ object LanguageUtil {
             "ind" -> "id"
             "tgl" -> "tl"
             "hi" -> "hi-IN"
-            "yue" -> "zh-HK"
             else -> languageTag
         }
 
@@ -394,8 +370,9 @@ object LanguageUtil {
     ): String = requireContext().getStringByLocale(stringRes, locale, *formatArgs)
 
     /**
-     * This should always be called after Activity.onCreate()
-     * @return locale language tag of the app configured language
+     * Returns the character to use when separating a list; `, ` in English
+     * Uses ListFormatter on API 26+ to dynamically get the locale-specific separator
      */
-    fun getCurrentLocaleTag(): String = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+    fun getListSeparator(context: Context): String =
+        CompatHelper.compat.getListSeparator(context, context.getString(R.string.list_separator))
 }

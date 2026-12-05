@@ -17,6 +17,7 @@
 package com.ichi2.anki
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.ichi2.anki.i18n.normalize
 import com.ichi2.anki.tests.InstrumentedTest
 import org.hamcrest.CoreMatchers.equalTo
 import org.hamcrest.MatcherAssert.assertThat
@@ -32,15 +33,18 @@ class TtsVoicesTest : InstrumentedTest() {
             l: Locale,
             str: String,
         ) {
-            val normalized = AndroidTtsVoice.normalize(l)
+            val normalized = l.normalize()
             assertThat(normalized.toLanguageTag(), equalTo(str))
         }
 
-        assertEqual(Locale("en", "GB"), "en-GB")
-        assertEqual(Locale("es", "MX"), "es-MX")
-        assertEqual(Locale("spa", "MEX"), "es-MX")
-        assertEqual(Locale("fil", "PH"), "fil-PH")
+        assertEqual(Locale.forLanguageTag("en" + '-' + "GB"), "en-GB")
+        assertEqual(Locale.forLanguageTag("es" + '-' + "MX"), "es-MX")
+        // "spa" is an invalid language and historically was remapped from that very old ISO code
+        // to "es" by the deprecated Locale constructor. It is discarded in modern times, but
+        // the country still comes back as the "language" for us for display
+        assertEqual(Locale.forLanguageTag("spa" + '-' + "MEX"), "mex")
+        assertEqual(Locale.forLanguageTag("fil" + '-' + "PH"), "fil-PH")
         // TBC
-        assertEqual(Locale("ar", ""), "ar")
+        assertEqual(Locale.forLanguageTag("ar" + '-' + ""), "ar")
     }
 }

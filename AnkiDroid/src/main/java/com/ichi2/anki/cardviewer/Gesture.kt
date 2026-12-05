@@ -19,8 +19,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import com.ichi2.anki.R
-import com.ichi2.anki.cardviewer.TapGestureMode.FOUR_POINT
-import com.ichi2.anki.cardviewer.TapGestureMode.NINE_POINT
 
 /**
  * https://www.fileformat.info/info/unicode/char/235d/index.htm (similar to a finger)
@@ -58,6 +56,9 @@ enum class Gesture(
     TAP_BOTTOM_LEFT(R.string.gestures_corner_tap_bottom_left),
     TAP_BOTTOM(R.string.gestures_tap_bottom),
     TAP_BOTTOM_RIGHT(R.string.gestures_corner_tap_bottom_right),
+    TWO_FINGER_TAP(R.string.gestures_two_finger_tap),
+    THREE_FINGER_TAP(R.string.gestures_three_finger_tap),
+    FOUR_FINGER_TAP(R.string.gestures_four_finger_tap),
     SHAKE(R.string.gestures_shake, SHAKE_GESTURE_PREFIX),
     ;
 
@@ -98,6 +99,7 @@ enum class TapGestureMode {
     ;
 
     companion object {
+        // TODO replace with `Prefs.tapGestureMode`
         fun fromPreference(preferences: SharedPreferences): TapGestureMode =
             when (preferences.getBoolean("gestureCornerTouch", false)) {
                 true -> NINE_POINT

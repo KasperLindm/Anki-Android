@@ -21,7 +21,6 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.edit
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.Data
@@ -41,13 +40,11 @@ import com.ichi2.anki.CollectionManager
 import com.ichi2.anki.CollectionManager.TR
 import com.ichi2.anki.CollectionManager.withCol
 import com.ichi2.anki.R
-import com.ichi2.anki.SyncPreferences
 import com.ichi2.anki.cancelSync
 import com.ichi2.anki.notifications.NotificationId
-import com.ichi2.anki.preferences.sharedPrefs
 import com.ichi2.anki.setLastSyncTimeToNow
+import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.utils.ext.trySetForeground
-import com.ichi2.libanki.syncCollection
 import com.ichi2.utils.Permissions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,23 +99,27 @@ class SyncWorker(
         try {
             syncCollection(auth, shouldSyncMedia)
         } catch (cancellationException: CancellationException) {
+            Timber.w(cancellationException, "SyncWorker cancelled (user tapped Cancel or WorkManager cancelled)")
+            notificationManager?.cancel(NotificationId.SYNC)
+            Timber.d("SyncWorker: progress notification cancelled after worker cancellation")
             cancelSync(CollectionManager.getBackend())
             throw cancellationException
         } catch (throwable: Throwable) {
-            Timber.w(throwable)
+            Timber.w(throwable, "SyncWorker failed")
             notify {
                 setContentTitle(applicationContext.getString(R.string.sync_error))
                 throwable.localizedMessage?.let { message ->
                     setContentText(message)
                 }
             }
+            Timber.d("SyncWorker: showing failure notification")
             return Result.failure()
         }
-        Timber.d("SyncWorker: cancelling notification")
+        Timber.d("SyncWorker: cancelling progress notification (sync completed)")
         notificationManager?.cancel(NotificationId.SYNC)
 
         Timber.d("SyncWorker: success")
-        applicationContext.setLastSyncTimeToNow()
+        setLastSyncTimeToNow()
         return Result.success()
     }
 
@@ -139,13 +140,13 @@ class SyncWorker(
                         val text = syncProgress.run { "$added\n$removed" }
                         notify(getProgressNotification(text))
                     }
-                    delay(100)
+                    delay(SyncMediaWorker.NOTIFICATION_UPDATE_RATE_MS)
                 }
             }
         val response =
             try {
                 withCol {
-                    syncCollection(auth, media = false)
+                    syncCollection(auth, syncMedia = false)
                 }
             } finally {
                 Timber.d("Collection sync completed. Cancelling monitor...")
@@ -156,21 +157,18 @@ class SyncWorker(
             // a successful sync returns this value
             SyncCollectionResponse.ChangesRequired.NO_CHANGES -> {
                 withCol { _loadScheduler() } // scheduler version may have changed
-                if (syncMedia) {
-                    val syncAuth =
-                        if (response.hasNewEndpoint()) {
-                            applicationContext.sharedPrefs().edit {
-                                putString(SyncPreferences.CURRENT_SYNC_URI, response.newEndpoint)
-                            }
-                            syncAuth {
-                                hkey = auth.hkey
-                                endpoint = response.newEndpoint
-                            }
-                        } else {
-                            auth
+                if (!syncMedia) return
+                val syncAuth =
+                    if (response.hasNewEndpoint() && response.newEndpoint.isNotEmpty()) {
+                        Prefs.currentSyncUri = response.newEndpoint
+                        syncAuth {
+                            hkey = auth.hkey
+                            endpoint = response.newEndpoint
                         }
-                    syncMedia(syncAuth)
-                }
+                    } else {
+                        auth
+                    }
+                syncMedia(syncAuth)
             }
             SyncCollectionResponse.ChangesRequired.FULL_SYNC,
             SyncCollectionResponse.ChangesRequired.FULL_DOWNLOAD,

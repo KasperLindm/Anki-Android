@@ -17,8 +17,8 @@
 package com.ichi2.anki.cardviewer
 
 import com.ichi2.anki.common.utils.htmlEncode
-import com.ichi2.libanki.AvRef
-import com.ichi2.libanki.SoundOrVideoTag
+import com.ichi2.anki.libanki.AvRef
+import com.ichi2.anki.libanki.SoundOrVideoTag
 import kotlinx.coroutines.CancellableContinuation
 import timber.log.Timber
 import kotlin.coroutines.resume
@@ -33,10 +33,10 @@ import kotlin.coroutines.resumeWithException
  *
  * `data-file` was selected to select the file to play, as we do not have the [AvRef] to play here
  *
- * @see com.ichi2.libanki.Sound.expandSounds
+ * @see com.ichi2.anki.libanki.Sound.expandSounds
  */
 class VideoPlayer(
-    private val jsEval: () -> JavascriptEvaluator?,
+    private val jsEval: JavascriptEvaluator,
 ) {
     private var continuation: CancellableContinuation<Unit>? = null
 
@@ -51,7 +51,7 @@ class VideoPlayer(
 
         // BUG: We don't have the index of the tag in the list
         // so the wrong video would be played if contained twice in the card content
-        jsEval()?.evaluateAfterDOMContentLoaded(
+        jsEval.evaluateAfterDOMContentLoaded(
             """
                     var videos = document.getElementsByTagName("video")
             
@@ -59,6 +59,7 @@ class VideoPlayer(
                        var video = videos[i];
                        if (video.attributes['data-file'].value == "${fileNameToFind.htmlEncode()}") {
                            console.log("playing video: " + video.attributes['data-play'].value);
+                           video.currentTime = 0;
                            video.play();
                            break;
                        }

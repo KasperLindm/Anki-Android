@@ -6,39 +6,18 @@
  ~    Instructions for this are available here: https://github.com/ankidroid/Anki-Android/wiki/Translating-AnkiDroid. 
  ~    You may also find the documentation on contributing to Anki useful: https://github.com/ankidroid/Anki-Android/wiki/Contributing   
  ~ 
- ~ Copyright (c) 2009 Andrew <andrewdubya@gmail> 
- ~ Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com> 
- ~ Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com> 
- ~ Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com> 
- ~ Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com> 
- ~ This program is free software; you can redistribute it and/or modify it under 
- ~ the terms of the GNU General Public License as published by the Free Software 
- ~ Foundation; either version 3 of the License, or (at your option) any later 
- ~ version. 
- ~ 
- ~ This program is distributed in the hope that it will be useful, but WITHOUT ANY 
- ~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A 
- ~ PARTICULAR PURPOSE. See the GNU General Public License for more details. 
- ~ 
- ~ You should have received a copy of the GNU General Public License along with 
- ~ this program.  If not, see <http://www.gnu.org/licenses/>. 
+ ~ SPDX-License-Identifier: GPL-3.0-or-later
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Andrew <andrewdubya@gmail>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Edu Zamora <edu.zasu@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Daniel Svaerd <daniel.svard@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2009 Nicolas Raoul <nicolas.raoul@gmail.com>
+ ~ SPDX-FileCopyrightText: Copyright (c) 2010 Norbert Nagold <norbert.nagold@gmail.com>
  -->
  
 <!--
-~ Copyright (c) 2009 Casey Link <unnamedrambler@gmail.com>
-~
-~ This program is free software; you can redistribute it and/or modify it under
-~ the terms of the GNU General Public License as published by the Free Software
-~ Foundation; either version 3 of the License, or (at your option) any later
-~ version.
-~
-~ This program is distributed in the hope that it will be useful, but WITHOUT ANY
-~ WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-~ PARTICULAR PURPOSE. See the GNU General Public License for more details.
-~
-~ You should have received a copy of the GNU General Public License along with
-~ this program.  If not, see <http://www.gnu.org/licenses/>.
--->
+  ~ SPDX-License-Identifier: GPL-3.0-or-later
+  ~ SPDX-FileCopyrightText: Copyright (c) 2009 Casey Link <unnamedrambler@gmail.com>
+  -->
 <resources>
     <!-- 11-arrays.xml used to contain arrays. This caused problems when changing the ordering.
     Now arrays are defined in constants.xml, and the strings are here -->
@@ -46,24 +25,13 @@
     <string name="error_reporting_choice_always_report">Vždy ohlásiť</string>
     <string name="error_reporting_choice_never_report">Nikdy nehlásiť</string>
     <string name="error_reporting_choice_ask_user">Spýtať sa</string>
-    <!-- leech_action_labels -->
-    <!-- 01-core:menu_suspend_card -->
-    <!-- new_order_labels -->
-    <!-- cram_deck_conf_order_labels -->
-    <string name="cram_deck_conf_order_oldest_seen_first">Od najstarších</string>
-    <string name="cram_deck_conf_order_random">Náhodne</string>
-    <string name="cram_deck_conf_order_increasing_intervals">Rastúce intervaly</string>
-    <string name="cram_deck_conf_order_decreasing_intervals">Klesajúce intervaly</string>
-    <string name="cram_deck_conf_order_most_lapsed">Najviac zabúdané</string>
-    <string name="cram_deck_conf_order_order_added">V poradí pridania</string>
-    <string name="cram_deck_conf_order_order_due">Podľa poradia opakovania</string>
-    <string name="cram_deck_conf_order_latest_added_first">Od poslednej pridanej</string>
-    <string name="cram_deck_conf_order_relative_overdueness">Relatívne oneskorenie</string>
     <!-- add_to_cur_labels -->
     <string name="add_to_deck_use_current_deck">Použiť aktuálny balíček</string>
     <string name="add_to_deck_decide_by_note_type">Rozhodnúť podľa typu poznámky</string>
     <!-- theme labels -->
     <string name="theme_follow_system">Follow system</string>
+    <string name="theme_day" comment="Day/Light theme color scheme">Day</string>
+    <string name="theme_night" comment="Night/Dark theme color scheme">Night</string>
     <!-- day_theme_labels -->
     <string name="day_theme_light">Svetlý</string>
     <string name="day_theme_plain">Jednoduchý</string>
@@ -79,10 +47,7 @@
     <string name="html_size_code_x_large">x-veľký</string>
     <string name="html_size_code_xx_large">xx-veľký</string>
     <!-- gestures_labels -->
-    <string name="answer_again" maxLength="41">Answer again</string>
-    <string name="answer_hard" maxLength="41">Answer hard</string>
-    <string name="answer_good" maxLength="41">Answer good</string>
-    <string name="answer_easy" maxLength="41">Answer easy</string>
+    <string name="answer_easy" comment="Match Anki\'s translations: deckConfigAnswerAgain" maxLength="41">Answer easy</string>
     <string name="gesture_abort_learning" maxLength="41">Close study screen</string>
     <string name="gesture_flag_red" maxLength="41">Označiť červenou vlajkou</string>
     <string name="gesture_flag_orange" maxLength="41">Označiť oranžovou vlajkou</string>
@@ -96,9 +61,9 @@
     <string name="gesture_page_down" maxLength="41">Strana nadol</string>
     <string name="gesture_toggle_whiteboard" maxLength="41">Zapnúť/vypnúť tabuľu</string>
     <string name="gesture_toggle_eraser" maxLength="41">Toggle eraser</string>
-    <string name="gesture_show_hint" maxLength="41">Show Hint</string>
-    <string name="gesture_show_all_hints" maxLength="41">Show All Hints</string>
+    <string name="gesture_show_hint" maxLength="41">Show hint</string>
+    <string name="gesture_show_all_hints" maxLength="41">Show all hints</string>
     <string name="record_voice" maxLength="41">Nahrať hlas</string>
     <string name="replay_voice" maxLength="41">Prehrať hlas</string>
-    <string name="save_voice" maxLength="41">Save Recording</string>
+    <string name="save_voice" maxLength="41">Save recording</string>
 </resources>

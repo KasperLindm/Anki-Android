@@ -1,18 +1,18 @@
-/****************************************************************************************
- * Copyright (c) 2015 Timothy Rae <perceptualchaos2@gmail.com>                          *
- *                                                                                      *
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+/*
+ * Copyright (c) 2015 Timothy Rae <perceptualchaos2@gmail.com>
+ *
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 
 package com.ichi2.anki
 
@@ -26,26 +26,31 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.app.TaskStackBuilder
 import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
+import androidx.work.WorkManager
 import com.ichi2.anki.common.annotations.NeedsTest
+import com.ichi2.anki.common.coroutines.applicationScope
+import com.ichi2.anki.common.permissions.hasLegacyStorageAccessPermission
+import com.ichi2.anki.common.permissions.isExternalStorageManagerCompat
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.anki.common.utils.trimToLength
 import com.ichi2.anki.dialogs.DialogHandler.Companion.storeMessage
 import com.ichi2.anki.dialogs.DialogHandlerMessage
-import com.ichi2.anki.preferences.sharedPrefs
+import com.ichi2.anki.dialogs.requireDeckPickerOrShowError
+import com.ichi2.anki.exception.SystemStorageException
+import com.ichi2.anki.libanki.DeckId
+import com.ichi2.anki.noteeditor.NoteEditorLauncher
 import com.ichi2.anki.servicelayer.ScopedStorageService
-import com.ichi2.anki.services.ReminderService
 import com.ichi2.anki.settings.Prefs
 import com.ichi2.anki.ui.windows.reviewer.ReviewerFragment
 import com.ichi2.anki.utils.MimeTypeUtils
 import com.ichi2.anki.worker.SyncWorker
-import com.ichi2.libanki.DeckId
 import com.ichi2.utils.FileUtil
+import com.ichi2.utils.ImportResult
 import com.ichi2.utils.ImportUtils.handleFileImport
 import com.ichi2.utils.ImportUtils.isInvalidViewIntent
 import com.ichi2.utils.ImportUtils.showImportUnsuccessfulDialog
 import com.ichi2.utils.IntentUtil.resolveMimeType
 import com.ichi2.utils.NetworkUtils
-import com.ichi2.utils.Permissions
-import com.ichi2.utils.Permissions.hasLegacyStorageAccessPermission
 import com.ichi2.utils.copyToClipboard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,22 +81,30 @@ class IntentHandler : AbstractIntentHandler() {
         val launchType = getLaunchType(intent)
         // TODO block the UI with some kind of ProgressDialog instead of cancelling the sync work
         if (requiresCollectionAccess(launchType)) {
-            SyncWorker.cancel(this)
+            // # 18899
+            if (WorkManager.isInitialized()) {
+                SyncWorker.cancel(this)
+            }
         }
         when (launchType) {
             LaunchType.FILE_IMPORT ->
                 runIfStoragePermissions {
-                    handleFileImport(fileIntent, reloadIntent, action)
+                    handleFileImport(intent, reloadIntent, action)
                     finish()
                 }
             LaunchType.TEXT_IMPORT ->
                 runIfStoragePermissions {
-                    onSelectedCsvForImport(fileIntent)
+                    onSelectedCsvForImport(intent)
                     finish()
                 }
             LaunchType.IMAGE_IMPORT ->
                 runIfStoragePermissions {
                     handleImageImport(intent)
+                    finish()
+                }
+            LaunchType.SHARED_TEXT ->
+                runIfStoragePermissions {
+                    handleSharedText(intent)
                     finish()
                 }
             LaunchType.SYNC -> runIfStoragePermissions { handleSyncIntent(reloadIntent, action) }
@@ -115,15 +128,6 @@ class IntentHandler : AbstractIntentHandler() {
             failureMessageId = R.string.about_ankidroid_error_copy_debug_info,
         )
     }
-
-    private val fileIntent: Intent
-        get() {
-            return if (intent.action == Intent.ACTION_SEND) {
-                IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Intent::class.java) ?: intent
-            } else {
-                intent
-            }
-        }
 
     /**
      * Execute the runnable if one of the two following conditions are satisfied:
@@ -152,7 +156,7 @@ class IntentHandler : AbstractIntentHandler() {
         reloadIntent: Intent,
         reviewerIntent: Intent,
     ) {
-        val deckId = intent.getLongExtra(ReminderService.EXTRA_DECK_ID, 0)
+        val deckId = intent.getLongExtra(REVIEW_DECK_INTENT_EXTRA_DECK_ID, 0)
         Timber.i("Handling intent to review deck '%d'", deckId)
 
         val reviewIntent =
@@ -204,16 +208,19 @@ class IntentHandler : AbstractIntentHandler() {
         }
 
         // Start DeckPicker if we correctly processed ACTION_VIEW
-        if (importResult.isSuccess) {
-            deleteImportedDeck(intent.data?.path)
-            reloadIntent.action = action
-            reloadIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            startActivity(reloadIntent)
-            finish()
-        } else {
-            Timber.i("File import failed")
-            // Don't import the file if it didn't load properly or doesn't have apkg extension
-            showImportUnsuccessfulDialog(this, importResult.humanReadableMessage, true)
+        when (importResult) {
+            is ImportResult.Success -> {
+                deleteImportedDeck(intent.data?.path)
+                reloadIntent.action = action
+                reloadIntent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                startActivity(reloadIntent)
+                finish()
+            }
+            is ImportResult.Failure -> {
+                Timber.i("File import failed")
+                // Don't import the file if it didn't load properly or doesn't have apkg extension
+                showImportUnsuccessfulDialog(this, importResult, true)
+            }
         }
     }
 
@@ -221,7 +228,7 @@ class IntentHandler : AbstractIntentHandler() {
         // TODO improve the handling of the imported temporary files
         // Launching this scope without tying it to a lifecycle since ,
         // IntentHandler finishes quickly, but deletion may still be in progress
-        AnkiDroidApp.applicationScope.launch(Dispatchers.IO) {
+        applicationScope.launch(Dispatchers.IO) {
             try {
                 val file = File(path!!)
                 val fileUri =
@@ -251,14 +258,26 @@ class IntentHandler : AbstractIntentHandler() {
                 data.data
             }
 
-        val imageOcclusionIntentBuilder = ImageOcclusionIntentBuilder(this)
-        val intentImageOcclusion = imageOcclusionIntentBuilder.buildIntent(imageUri)
+        val intentImageOcclusion = NoteEditorLauncher.ImageOcclusion(imageUri).toIntent(this)
 
         TaskStackBuilder
             .create(this)
             .addNextIntentWithParentStack(Intent(this, DeckPicker::class.java))
             .addNextIntent(intentImageOcclusion)
             .startActivities()
+    }
+
+    private fun handleSharedText(data: Intent) {
+        Timber.i("Handling shared text content for note creation")
+        val noteEditorIntent =
+            if (data.extras != null) {
+                NoteEditorLauncher.PassArguments(data.extras!!).toIntent(this, data.action)
+            } else {
+                // Fallback if no extras, though this shouldn't happen for ACTION_SEND
+                NoteEditorLauncher.AddNote().toIntent(this)
+            }
+        noteEditorIntent.setDataAndType(data.data, data.type)
+        startActivity(noteEditorIntent)
     }
 
     private fun deleteDownloadedDeck(sharedDeckUri: Uri?) {
@@ -269,7 +288,7 @@ class IntentHandler : AbstractIntentHandler() {
         // TODO improve the handling of the imported temporary files
         // Launching this scope without tying it to a lifecycle since ,
         // IntentHandler finishes quickly, but deletion may still be in progress
-        AnkiDroidApp.applicationScope.launch(Dispatchers.IO) {
+        applicationScope.launch(Dispatchers.IO) {
             try {
                 contentResolver.delete(sharedDeckUri, null, null)
                 Timber.i("onCreate: downloaded shared deck deleted")
@@ -304,12 +323,16 @@ class IntentHandler : AbstractIntentHandler() {
         /** image */
         IMAGE_IMPORT,
 
+        /** shared text content */
+        SHARED_TEXT,
+
         SYNC,
         REVIEW,
         COPY_DEBUG_INFO,
     }
 
     companion object {
+        const val REVIEW_DECK_INTENT_EXTRA_DECK_ID = "EXTRA_DECK_ID"
         private const val CLIPBOARD_INTENT = "com.ichi2.anki.COPY_DEBUG_INFO"
         private const val CLIPBOARD_INTENT_EXTRA_DATA = "clip_data"
 
@@ -324,6 +347,8 @@ class IntentHandler : AbstractIntentHandler() {
         /** Checks whether storage permissions are granted on the device. If the device is not using legacy storage,
          *  it verifies if the app has been granted the necessary storage access permission.
          *  @return `true`: if granted, otherwise `false` and shows a missing permission toast
+         *
+         * @throws SystemStorageException if `getExternalFilesDir` returns null
          */
         fun grantedStoragePermissions(
             context: Context,
@@ -332,7 +357,7 @@ class IntentHandler : AbstractIntentHandler() {
             val granted =
                 !ScopedStorageService.isLegacyStorage(context) ||
                     hasLegacyStorageAccessPermission(context) ||
-                    Permissions.isExternalStorageManagerCompat()
+                    isExternalStorageManagerCompat()
 
             if (!granted && showToast) {
                 showThemedToast(context, context.getString(R.string.intent_handler_failed_no_storage_permission), false)
@@ -345,16 +370,19 @@ class IntentHandler : AbstractIntentHandler() {
         @CheckResult
         fun getLaunchType(intent: Intent): LaunchType {
             val action = intent.action
-            return if (action == Intent.ACTION_SEND || Intent.ACTION_VIEW == action && isValidViewIntent(intent)) {
+            return if (action == Intent.ACTION_SEND || (Intent.ACTION_VIEW == action && isValidViewIntent(intent))) {
                 val mimeType = intent.resolveMimeType()
                 when {
                     mimeType?.startsWith("image/") == true -> LaunchType.IMAGE_IMPORT
+                    action == Intent.ACTION_SEND &&
+                        intent.hasExtra(Intent.EXTRA_TEXT) &&
+                        !intent.hasExtra(Intent.EXTRA_STREAM) -> LaunchType.SHARED_TEXT
                     textMimeTypes.contains(mimeType) -> LaunchType.TEXT_IMPORT
                     else -> LaunchType.FILE_IMPORT
                 }
             } else if ("com.ichi2.anki.DO_SYNC" == action) {
                 LaunchType.SYNC
-            } else if (intent.hasExtra(ReminderService.EXTRA_DECK_ID)) {
+            } else if (intent.hasExtra(REVIEW_DECK_INTENT_EXTRA_DECK_ID)) {
                 LaunchType.REVIEW
             } else if (action == CLIPBOARD_INTENT) {
                 LaunchType.COPY_DEBUG_INFO
@@ -389,6 +417,7 @@ class IntentHandler : AbstractIntentHandler() {
                 LaunchType.FILE_IMPORT,
                 LaunchType.TEXT_IMPORT,
                 LaunchType.IMAGE_IMPORT,
+                LaunchType.SHARED_TEXT,
                 -> true
                 LaunchType.COPY_DEBUG_INFO -> false
             }
@@ -400,24 +429,12 @@ class IntentHandler : AbstractIntentHandler() {
             ) {
             override fun handleAsyncMessage(activity: AnkiActivity) {
                 // we may be called via any AnkiActivity but sync is a DeckPicker thing
-                if (activity !is DeckPicker) {
-                    showError(
-                        activity,
-                        activity.getString(R.string.something_wrong),
-                        ClassCastException(activity.javaClass.simpleName + " is not " + DeckPicker::class.java.simpleName),
-                        true,
-                    )
-                    return
-                }
-                // let's be clear about the type now that we've checked
-                val deckPicker = activity
-
-                val preferences = deckPicker.sharedPrefs()
+                val deckPicker = activity.requireDeckPickerOrShowError() ?: return
                 val res = deckPicker.resources
-                val hkey = preferences.getString("hkey", "")
-                val millisecondsSinceLastSync = millisecondsSinceLastSync(preferences)
+                val hkey = Prefs.hkey
+                val millisecondsSinceLastSync = millisecondsSinceLastSync()
                 val limited = millisecondsSinceLastSync < INTENT_SYNC_MIN_INTERVAL
-                if (!limited && hkey!!.isNotEmpty() && NetworkUtils.isOnline) {
+                if (!limited && !hkey.isNullOrEmpty() && NetworkUtils.isOnline) {
                     deckPicker.sync()
                 } else {
                     val err = res.getString(R.string.sync_error)
@@ -456,16 +473,27 @@ class IntentHandler : AbstractIntentHandler() {
 
         /**
          * Returns an intent to review a specific deck.
+         *
+         * @param context
+         * @param deckId the deck ID of the deck to review
+         */
+        fun getReviewDeckIntent(
+            context: Context,
+            deckId: DeckId,
+        ): Intent = Intent(context, IntentHandler::class.java).putExtra(REVIEW_DECK_INTENT_EXTRA_DECK_ID, deckId)
+
+        /**
+         * Returns an intent to review a specific deck.
          * This does not states which reviewer to use, instead IntentHandler will choose whether to use the
          * legacy or the new reviewer based on the "newReviewer" preference.
          * It is expected to be used from widget, shortcut, reminders but not from ankidroid directly because of the CLEAR_TOP flag.
          */
-        fun intentToReviewDeckFromShorcuts(
+        fun intentToReviewDeckFromShortcuts(
             context: Context,
             deckId: DeckId,
         ) = Intent(context, IntentHandler::class.java).apply {
             setAction(Intent.ACTION_VIEW)
-            putExtra(ReminderService.EXTRA_DECK_ID, deckId)
+            putExtra(REVIEW_DECK_INTENT_EXTRA_DECK_ID, deckId)
         }
     }
 }

@@ -1,16 +1,16 @@
-/***************************************************************************************
- * This program is free software; you can redistribute it and/or modify it under        *
- * the terms of the GNU General Public License as published by the Free Software        *
- * Foundation; either version 3 of the License, or (at your option) any later           *
- * version.                                                                             *
- *                                                                                      *
- * This program is distributed in the hope that it will be useful, but WITHOUT ANY      *
- * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A      *
- * PARTICULAR PURPOSE. See the GNU General Public License for more details.             *
- *                                                                                      *
- * You should have received a copy of the GNU General Public License along with         *
- * this program.  If not, see <http://www.gnu.org/licenses/>.                           *
- ****************************************************************************************/
+/*
+ * This program is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License as published by the Free Software
+ * Foundation; either version 3 of the License, or (at your option) any later
+ * version.
+ *
+ * This program is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+ * PARTICULAR PURPOSE. See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License along with
+ * this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
 
 package com.ichi2.widget
 
@@ -28,15 +28,17 @@ import android.os.IBinder
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
+import androidx.annotation.LayoutRes
 import androidx.core.app.PendingIntentCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
-import com.ichi2.anki.AnkiDroidApp
 import com.ichi2.anki.IntentHandler
 import com.ichi2.anki.R
 import com.ichi2.anki.analytics.UsageAnalytics
-import com.ichi2.anki.preferences.sharedPrefs
-import com.ichi2.compat.CompatHelper.Companion.registerReceiverCompat
+import com.ichi2.anki.common.android.appContext
+import com.ichi2.anki.common.preferences.sharedPrefs
+import com.ichi2.anki.common.utils.android.SdCard
+import com.ichi2.anki.compat.CompatHelper.Companion.registerReceiverCompat
 import timber.log.Timber
 import kotlin.math.sqrt
 
@@ -50,7 +52,7 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
     override fun performUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
+        appWidgetIds: AppWidgetIds,
         usageAnalytics: UsageAnalytics,
     ) {
         WidgetStatus.updateInBackground(context)
@@ -60,6 +62,7 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
         super.onEnabled(context)
         val preferences = context.sharedPrefs()
         preferences.edit(commit = true) { putBoolean("widgetSmallEnabled", true) }
+        DayRolloverAlarm.scheduleNext(context)
     }
 
     override fun onDisabled(context: Context) {
@@ -79,12 +82,15 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
     }
 
     class UpdateService : Service() {
-        /** The cached number of total due cards.  */
-        private var dueCardsCount = 0
-
+        /**
+         * Updates the UI of [AnkiDroidWidgetSmall]
+         *
+         * Externals callers should use [WidgetStatus.updateInBackground]
+         */
         fun doUpdate(context: Context) {
             val appWidgetManager = getAppWidgetManager(context) ?: return
-            appWidgetManager.updateAppWidget(ComponentName(context, AnkiDroidWidgetSmall::class.java), buildUpdate(context))
+            val remoteViews = buildUpdate(context)
+            appWidgetManager.updateAppWidget(ComponentName(context, AnkiDroidWidgetSmall::class.java), remoteViews)
         }
 
         @Deprecated("Implement onStartCommand(Intent, int, int) instead.") // TODO
@@ -96,10 +102,17 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
             manager.updateAppWidget(thisWidget, updateViews)
         }
 
+        @get:LayoutRes
+        private val widgetSmallLayout: Int
+            get() {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return R.layout.widget_small
+                return if (disableMaterialYouDynamicColor) R.layout.widget_small_unthemed else R.layout.widget_small
+            }
+
         private fun buildUpdate(context: Context): RemoteViews {
-            Timber.d("buildUpdate")
-            val updateViews = RemoteViews(context.packageName, R.layout.widget_small)
-            val mounted = AnkiDroidApp.isSdCardMounted
+            Timber.d("updating small widget UI")
+            val updateViews = RemoteViews(context.packageName, widgetSmallLayout)
+            val mounted = SdCard.isMounted
             if (!mounted) {
                 updateViews.setViewVisibility(R.id.widget_due, View.INVISIBLE)
                 updateViews.setViewVisibility(R.id.widget_eta, View.INVISIBLE)
@@ -115,12 +128,12 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
                                 // context may not have the locale override from AnkiDroidApp
                                 val action = intent.action
                                 if (action != null && action == Intent.ACTION_MEDIA_MOUNTED) {
-                                    Timber.d("mMountReceiver - Action = Media Mounted")
+                                    Timber.d("mountReceiver - Action = Media Mounted")
                                     if (remounted) {
-                                        WidgetStatus.updateInBackground(AnkiDroidApp.instance)
+                                        WidgetStatus.updateInBackground(appContext)
                                         remounted = false
                                         if (mountReceiver != null) {
-                                            AnkiDroidApp.instance.unregisterReceiver(mountReceiver)
+                                            appContext.unregisterReceiver(mountReceiver)
                                         }
                                     } else {
                                         remounted = true
@@ -131,41 +144,14 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
                     val iFilter = IntentFilter()
                     iFilter.addAction(Intent.ACTION_MEDIA_MOUNTED)
                     iFilter.addDataScheme("file")
-                    AnkiDroidApp.instance.registerReceiverCompat(mountReceiver, iFilter, ContextCompat.RECEIVER_EXPORTED)
+                    appContext.registerReceiverCompat(mountReceiver, iFilter, ContextCompat.RECEIVER_EXPORTED)
                 }
             } else {
                 // Compute the total number of cards due.
-                val counts = WidgetStatus.fetchSmall(context)
-                dueCardsCount = counts[0]
-                // The cached estimated reviewing time.
-                val eta = counts[1]
-                val etaIcon: String = "⏱"
-                if (dueCardsCount <= 0) {
-                    if (dueCardsCount == 0) {
-                        updateViews.setViewVisibility(R.id.ankidroid_widget_small_finish_layout, View.VISIBLE)
-                    } else {
-                        updateViews.setViewVisibility(R.id.ankidroid_widget_small_finish_layout, View.INVISIBLE)
-                        updateViews.setViewVisibility(R.id.widget_due, View.VISIBLE)
-                        updateViews.setTextViewText(R.id.widget_due, dueCardsCount.toString())
-                        updateViews.setContentDescription(
-                            R.id.widget_due,
-                            context.resources.getQuantityString(R.plurals.widget_cards_due, dueCardsCount, dueCardsCount),
-                        )
-                    }
-                    if (eta <= 0 || dueCardsCount <= 0) {
-                        updateViews.setViewVisibility(R.id.widget_eta, View.INVISIBLE)
-                    } else {
-                        updateViews.setViewVisibility(R.id.widget_eta, View.VISIBLE)
-                        if (Build.VERSION.SDK_INT >= 31) {
-                            updateViews.setTextViewText(R.id.widget_eta, "$etaIcon$eta")
-                        } else {
-                            updateViews.setTextViewText(R.id.widget_eta, "$eta")
-                        }
-                        updateViews.setContentDescription(
-                            R.id.widget_eta,
-                            context.resources.getQuantityString(R.plurals.widget_eta, eta, eta),
-                        )
-                    }
+                val (dueCardsCount, eta) = WidgetStatus.fetchSmall(context)
+                if (dueCardsCount == 0) {
+                    updateViews.setViewVisibility(R.id.ankidroid_widget_small_finish_layout, View.VISIBLE)
+                    updateViews.setViewVisibility(R.id.widget_eta, View.INVISIBLE)
                     updateViews.setViewVisibility(R.id.widget_due, View.INVISIBLE)
                 } else {
                     updateViews.setViewVisibility(R.id.ankidroid_widget_small_finish_layout, View.INVISIBLE)
@@ -175,16 +161,18 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
                         R.id.widget_due,
                         context.resources.getQuantityString(R.plurals.widget_cards_due, dueCardsCount, dueCardsCount),
                     )
-                }
-                if (eta <= 0 || dueCardsCount <= 0) {
-                    updateViews.setViewVisibility(R.id.widget_eta, View.INVISIBLE)
-                } else {
-                    updateViews.setViewVisibility(R.id.widget_eta, View.VISIBLE)
-                    updateViews.setTextViewText(R.id.widget_eta, "$etaIcon$eta")
-                    updateViews.setContentDescription(
-                        R.id.widget_eta,
-                        context.resources.getQuantityString(R.plurals.widget_eta, eta, eta),
-                    )
+
+                    if (eta <= 0) {
+                        updateViews.setViewVisibility(R.id.widget_eta, View.INVISIBLE)
+                    } else {
+                        updateViews.setViewVisibility(R.id.widget_eta, View.VISIBLE)
+                        val etaText = if (Build.VERSION.SDK_INT >= 31) "⏱$eta" else "$eta"
+                        updateViews.setTextViewText(R.id.widget_eta, etaText)
+                        updateViews.setContentDescription(
+                            R.id.widget_eta,
+                            context.resources.getQuantityString(R.plurals.widget_eta, eta, eta),
+                        )
+                    }
                 }
             }
 
@@ -222,7 +210,7 @@ class AnkiDroidWidgetSmall : AnalyticsWidgetProvider() {
             cls: Class<*>,
         ) {
             val manager = getAppWidgetManager(context) ?: return
-            val ids = manager.getAppWidgetIds(ComponentName(context, cls))
+            val ids = manager.getAppWidgetIdsEx(ComponentName(context, cls))
             for (id in ids) {
                 val scale = context.resources.displayMetrics.density
                 val options = manager.getAppWidgetOptions(id)

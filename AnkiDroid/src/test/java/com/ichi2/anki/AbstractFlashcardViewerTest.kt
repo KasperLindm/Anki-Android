@@ -4,35 +4,35 @@ package com.ichi2.anki
 
 import android.content.Intent
 import android.os.Build
+import android.os.Bundle
 import android.os.Parcelable
 import android.webkit.RenderProcessGoneDetail
 import androidx.annotation.CheckResult
 import androidx.core.os.BundleCompat
-import androidx.core.os.bundleOf
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import anki.config.ConfigKey
-import com.ichi2.anim.ActivityTransitionAnimation
-import com.ichi2.anim.ActivityTransitionAnimation.Direction
+import anki.scheduler.CardAnswer.Rating
 import com.ichi2.anki.AbstractFlashcardViewer.Companion.toAnimationTransition
 import com.ichi2.anki.AbstractFlashcardViewer.Signal
 import com.ichi2.anki.AbstractFlashcardViewer.Signal.Companion.toSignal
 import com.ichi2.anki.AnkiActivity.Companion.FINISH_ANIMATION_EXTRA
-import com.ichi2.anki.NoteEditor.Companion.NoteEditorCaller
+import com.ichi2.anki.NoteEditorFragment.Companion.NoteEditorCaller
 import com.ichi2.anki.cardviewer.Gesture
 import com.ichi2.anki.cardviewer.ViewerCommand
+import com.ichi2.anki.common.preferences.sharedPrefs
+import com.ichi2.anki.common.ui.TransitionDirection
+import com.ichi2.anki.libanki.testutils.ext.addNote
+import com.ichi2.anki.libanki.testutils.ext.createBasicTypingNoteType
+import com.ichi2.anki.libanki.testutils.ext.newNote
+import com.ichi2.anki.noteeditor.openNoteEditorWithArgs
 import com.ichi2.anki.observability.undoableOp
-import com.ichi2.anki.preferences.sharedPrefs
 import com.ichi2.anki.reviewer.AutomaticAnswer
 import com.ichi2.anki.reviewer.AutomaticAnswerAction
 import com.ichi2.anki.reviewer.AutomaticAnswerSettings
 import com.ichi2.anki.servicelayer.LanguageHintService
-import com.ichi2.libanki.sched.Ease
-import com.ichi2.testutils.AnkiAssert.assertDoesNotThrow
 import com.ichi2.testutils.common.Flaky
 import com.ichi2.testutils.common.OS
-import com.ichi2.testutils.ext.addNote
-import com.ichi2.utils.createBasicTypingNoteType
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.equalTo
@@ -41,6 +41,7 @@ import org.hamcrest.Matchers.notNullValue
 import org.hamcrest.Matchers.nullValue
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.jupiter.api.assertDoesNotThrow
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
@@ -56,8 +57,10 @@ import java.util.stream.Stream
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.O) // getImeHintLocales, toLanguageTags, onRenderProcessGone, RenderProcessGoneDetail
 @RunWith(AndroidJUnit4::class)
 class AbstractFlashcardViewerTest : RobolectricTest() {
+    override fun getCollectionStorageMode() = CollectionStorageMode.IN_MEMORY_WITH_MEDIA
+
     class NonAbstractFlashcardViewer : AbstractFlashcardViewer() {
-        var answered: Ease? = null
+        var answered: Rating? = null
         private var lastTime = 0
 
         override fun performReload() {
@@ -66,9 +69,9 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
 
         val typedInput get() = typedInputText
 
-        override fun answerCard(ease: Ease) {
-            super.answerCard(ease)
-            answered = ease
+        override fun answerCard(rating: Rating) {
+            super.answerCard(rating)
+            answered = rating
         }
 
         override val elapsedRealTime: Long
@@ -76,7 +79,7 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
                 lastTime +=
                     baseContext
                         .sharedPrefs()
-                        .getInt(DOUBLE_TAP_TIME_INTERVAL, DEFAULT_DOUBLE_TAP_TIME_INTERVAL)
+                        .getInt("doubleTapTimeout", DEFAULT_DOUBLE_TAP_TIME_INTERVAL)
                 return lastTime.toLong()
             }
         val hintLocale: String?
@@ -158,13 +161,13 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
 
             assertThat(viewer.correctTypedAnswer, equalTo("World"))
 
-            waitForAsyncTasksToComplete()
+            advanceRobolectricLooper()
 
             val note = viewer.currentCard!!.note()
             note.setField(1, "David")
             undoableOp { updateNote(note) }
 
-            waitForAsyncTasksToComplete()
+            advanceRobolectricLooper()
 
             assertThat(viewer.correctTypedAnswer, equalTo("David"))
         }
@@ -183,13 +186,13 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
 
             assertThat(viewer.cardContent, containsString("World"))
 
-            waitForAsyncTasksToComplete()
+            advanceRobolectricLooper()
 
             val note = viewer.currentCard!!.note()
             note.setField(1, "David")
             undoableOp { updateNote(note) }
 
-            waitForAsyncTasksToComplete()
+            advanceRobolectricLooper()
 
             assertThat(viewer.correctTypedAnswer, equalTo("David"))
             assertThat(viewer.cardContent, not(containsString("World")))
@@ -206,21 +209,21 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
             val expectedAnimation =
                 AbstractFlashcardViewer.getAnimationTransitionFromGesture(gesture)
             val expectedInverseAnimation =
-                ActivityTransitionAnimation.getInverseTransition(expectedAnimation)
+                expectedAnimation.invert()
 
             val animation = gesture.toAnimationTransition().invert()
             val bundle =
-                bundleOf(
-                    NoteEditor.EXTRA_CALLER to NoteEditorCaller.EDIT.value,
-                    NoteEditor.EXTRA_CARD_ID to viewer.currentCard!!.id,
-                    FINISH_ANIMATION_EXTRA to animation as Parcelable,
-                )
-            val noteEditor = NoteEditorTest().openNoteEditorWithArgs(bundle)
+                Bundle().apply {
+                    putInt(NoteEditorFragment.EXTRA_CALLER, NoteEditorCaller.EDIT.value)
+                    putLong(NoteEditorFragment.EXTRA_CARD_ID, viewer.currentCard!!.id)
+                    putParcelable(FINISH_ANIMATION_EXTRA, animation as Parcelable)
+                }
+            val noteEditor = openNoteEditorWithArgs(bundle)
             val actualInverseAnimation =
                 BundleCompat.getParcelable(
                     noteEditor.requireArguments(),
                     FINISH_ANIMATION_EXTRA,
-                    Direction::class.java,
+                    TransitionDirection::class.java,
                 )
             assertEquals(expectedInverseAnimation, actualInverseAnimation)
         }
@@ -234,11 +237,11 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
         val viewer: NonAbstractFlashcardViewer = getViewer(true)
 
         assertThat("Displaying question", viewer.isDisplayingAnswer, equalTo(false))
-        viewer.executeCommand(ViewerCommand.FLIP_OR_ANSWER_EASE4)
+        viewer.executeCommand(ViewerCommand.ANSWER_EASY)
 
         assertThat("Displaying answer", viewer.isDisplayingAnswer, equalTo(true))
 
-        viewer.executeCommand(ViewerCommand.FLIP_OR_ANSWER_EASE4)
+        viewer.executeCommand(ViewerCommand.ANSWER_EASY)
 
         assertThat(viewer.answered, notNullValue())
     }
@@ -256,7 +259,7 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
             val normal = col.createBasicTypingNoteType("b")
             val typedField = 1 // BACK
 
-            LanguageHintService.setLanguageHintForField(col.notetypes, withLanguage, typedField, Locale("ja"))
+            LanguageHintService.setLanguageHintForField(col.notetypes, withLanguage, typedField, Locale.JAPANESE)
 
             addNoteUsingNoteTypeName(withLanguage.name, "ichi", "ni")
             addNoteUsingNoteTypeName(normal.name, "one", "two")
@@ -264,8 +267,8 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
 
             assertThat("A note type with a language hint (japanese) should use it", viewer.hintLocale, equalTo("ja"))
 
-            viewer.executeCommand(ViewerCommand.FLIP_OR_ANSWER_EASE4)
-            viewer.executeCommand(ViewerCommand.FLIP_OR_ANSWER_EASE4)
+            viewer.executeCommand(ViewerCommand.ANSWER_EASY)
+            viewer.executeCommand(ViewerCommand.ANSWER_EASY)
 
             assertThat("A default note type should have no preference", viewer.hintLocale, nullValue())
         }
@@ -283,6 +286,7 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
     }
 
     @Test
+    @Flaky(OS.ALL) // Flaky on MACOS and WINDOWS, not seen a breakage on LINUX
     fun noAutomaticAnswerAfterRenderProcessGoneAndPaused_issue9632() =
         runTest {
             val controller = getViewerController(addCard = true, startedWithShortcut = false)
@@ -386,8 +390,8 @@ class AbstractFlashcardViewerTest : RobolectricTest() {
         viewer.loadInitialCard()
         // Without this, AbstractFlashcardViewer.mCard is still null, and RobolectricTest.tearDown executes before
         // AsyncTasks spawned by by loading the viewer finish. Is there a way to synchronize these things while under test?
-        advanceRobolectricLooperWithSleep()
-        advanceRobolectricLooperWithSleep()
+        advanceRobolectricLooper()
+        advanceRobolectricLooper()
         return multimediaController
     }
 

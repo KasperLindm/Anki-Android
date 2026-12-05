@@ -1,18 +1,4 @@
-/*
- *  Copyright (c) 2024 David Allison <davidallisongithub@gmail.com>
- *
- *  This program is free software; you can redistribute it and/or modify it under
- *  the terms of the GNU General Public License as published by the Free Software
- *  Foundation; either version 3 of the License, or (at your option) any later
- *  version.
- *
- *  This program is distributed in the hope that it will be useful, but WITHOUT ANY
- *  WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
- *  PARTICULAR PURPOSE. See the GNU General Public License for more details.
- *
- *  You should have received a copy of the GNU General Public License along with
- *  this program.  If not, see <http://www.gnu.org/licenses/>.
- */
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 package com.ichi2.anki.lint.rules
 
@@ -56,7 +42,7 @@ class TranslationTypoTest {
     fun `plurals - javascript fails`() {
         val invalidLowerCase = """<resources>
            <plurals name="pl">
-               <item quantity="other">>javascript</item>
+               <item quantity="other">javascript</item>
            </plurals>
         </resources>"""
 
@@ -72,6 +58,33 @@ class TranslationTypoTest {
         </resources>"""
 
         TranslationTypo.ISSUE.assertXmlStringsHasError(invalidLowerCase, "should be 'JavaScript'")
+    }
+
+    @Test
+    fun `quoted text gives error`() {
+        val withQuotes = """<resources>
+           <string name="ankiweb">'ankiweb'</string>
+        </resources>"""
+
+        TranslationTypo.ISSUE.assertXmlStringsHasError(withQuotes, "should be 'AnkiWeb'")
+    }
+
+    @Test
+    fun `rtl text produces error`() {
+        val rtl = """<resources>
+            <string name="sample">فایل ankidroid فایل</string>
+        </resources>"""
+
+        TranslationTypo.ISSUE.assertXmlStringsHasError(rtl, "should be 'AnkiDroid'")
+    }
+
+    @Test
+    fun `ankiweb url is not detected`() {
+        val url = """<resources>
+           <string name="url">https://faqs.ankiweb.net/example_for_testing</string>
+        </resources>"""
+
+        TranslationTypo.ISSUE.assertXmlStringsNoIssues(url)
     }
 
     @Test

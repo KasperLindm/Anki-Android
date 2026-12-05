@@ -11,6 +11,8 @@
         <item name="colorPrimary">@color/material_blue_400</item>
         <item name="colorPrimaryDark">@color/black</item>
         <item name="colorAccent">@color/material_blue_500</item>
+        <item name="colorSecondaryContainer">#252525</item>
+        <item name="colorSurfaceContainerHigh">#151515</item>
         <item name="android:textColor">@color/text_color_dark</item>
         <item name="android:textColorSecondary">@color/text_color_secondary_dark</item>
         <item name="android:colorBackground">@color/theme_black_primary</item>
@@ -31,18 +33,18 @@
         <item name="currentDeckBackground">@drawable/item_background_selected</item>
         <item name="currentDeckBackgroundColor">@color/theme_black_row_current</item>
         <item name="focusedRowBackgroundColor">@color/theme_black_row_current</item>
-        <item name="dynDeckColor">#305683</item>
+        <item name="dynDeckColor">@color/material_light_blue_500</item>
         <item name="deckDivider">@drawable/divider_black</item>
         <item name="expandRef">@drawable/ic_chevron_right_white</item>
         <item name="collapseRef">@drawable/ic_expand_more_white</item>
         <!-- Count colors -->
-        <item name="newCountColor">@color/material_blue_700</item>
+        <item name="newCountColor">@color/material_blue_600</item>
         <item name="learnCountColor">@color/material_red_400</item>
         <item name="reviewCountColor">@color/material_green_400</item>
         <item name="buryCountColor">@color/disabled_gray_dark</item>
         <item name="zeroCountColor">#202020</item>
         <!-- Study Screen colors -->
-        <item name="showAnswerButtonBackground">#0801579B</item> <!-- Material light blue 900 with 3% alpha -->
+        <item name="showAnswerButtonBackground">#0c1215</item>
         <item name="showAnswerColor">@color/theme_black_primary</item>
         <item name="topBarColor">@color/theme_black_primary</item>
         <item name="maxTimerColor">@color/material_red_300</item>
@@ -57,10 +59,10 @@
         <item name="hardTextColor">@color/material_orange_200</item>
         <item name="goodTextColor">@color/material_light_green_200</item>
         <item name="easyTextColor">@color/material_light_blue_A100</item>
-        <item name="againBackgroundColor">#08B71C1C</item> <!-- Material red 900 with 3% alpha -->
-        <item name="hardBackgroundColor">#08E65100</item> <!-- Material orange 900 with 3% alpha -->
-        <item name="goodBackgroundColor">#082E7D32</item> <!-- Material green 800 with 3% alpha -->
-        <item name="easyBackgroundColor">#080277BD</item> <!-- Material light blue 800 with 3% alpha -->
+        <item name="againBackgroundColor">#170e0e</item>
+        <item name="hardBackgroundColor">#19120c</item>
+        <item name="goodBackgroundColor">#0e1310</item>
+        <item name="easyBackgroundColor">#0c1317</item>
         <!-- Study Screen button drawables -->
         <item name="againButtonRef">@drawable/footer_button_all_black</item>
         <item name="hardButtonRef">@drawable/footer_button_all_black</item>
@@ -80,6 +82,7 @@
         <item name="duplicateColor">#855</item>
         <!-- Note editor colors -->
         <item name="editTextBackgroundColor">#EE5C5C5C</item>
+        <item name="editTextHighlightColor">@color/material_light_blue_900</item>
         <item name="toolbarBackgroundColor">#616161</item>
         <item name="toolbarIconColor">@color/white</item>
         <item name="buttonShadowColor">#726B6B</item>
@@ -88,8 +91,6 @@
         <!-- FAB -->
         <item name="fab_normal">#ff303030</item>
         <item name="fab_pressed">#c8303030</item> <!-- 55 less opacity than fab_normal -->
-        <item name="fab_labelsTextColor">@color/theme_black_primary_text</item>
-        <item name="fab_item_background">@drawable/fab_label_background_black</item>
         <!-- Images -->
         <item name="navDrawerImage">@drawable/nav_drawer_logo_black_theme</item>
         <!-- Dialog styles -->
@@ -117,6 +118,9 @@
         <!-- ProgressDialog-->
         <item name="dialogBackground">@color/theme_black_primary_light</item>
         <item name="progressDialogButtonTextColor">@color/material_light_blue_400</item>
+
+
+        <item name="incrementerButtonBackground">@color/material_blue_grey_900</item>
     </style>
 
     <style name="SnackbarTextStyleBlack" parent="@style/Widget.MaterialComponents.Snackbar.TextView">
@@ -128,7 +132,7 @@
     </style>
 
     <style name="ThemeOverlay.AnkiDroid.AlertDialog.Black" parent="ThemeOverlay.AnkiDroid.AlertDialog">
-        <item name="android:background">@color/theme_black_primary_light</item>
+        <item name="android:colorBackground">@color/theme_black_primary_light</item>
     </style>
 
     <style name="Theme_Dark.Black" parent="Base.Theme.Dark.Black"/>

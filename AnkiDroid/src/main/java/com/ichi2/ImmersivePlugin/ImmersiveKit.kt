@@ -22,11 +22,11 @@ package com.ichi2.immersivePlugin
 
 import android.content.Context
 import com.ichi2.anki.CollectionManager
-import com.ichi2.anki.showThemedToast
+import com.ichi2.anki.common.utils.android.showThemedToast
 import com.ichi2.immersivePlugin.ImKitApi.makeApiCall
 import com.ichi2.immersivePlugin.ImKitDialogUi.showImmersiveKitDialog
 import com.ichi2.immersivePlugin.ImKitSetting.loadNotetypeSettings
-import com.ichi2.libanki.Card
+import com.ichi2.anki.libanki.Card
 import timber.log.Timber
 
 object ImmersiveKit {
