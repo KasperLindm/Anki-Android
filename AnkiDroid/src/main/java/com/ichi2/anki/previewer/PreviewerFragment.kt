@@ -49,6 +49,7 @@ import com.ichi2.anki.utils.ext.collectIn
 import com.ichi2.anki.utils.ext.setIconRes
 import com.ichi2.anki.utils.ext.sharedPrefs
 import com.ichi2.anki.workarounds.SafeWebViewLayout
+import com.ichi2.immersivePlugin.ImmersiveKit
 import com.ichi2.utils.performClickIfEnabled
 import dev.androidbroadcast.vbpd.viewBinding
 import kotlinx.coroutines.flow.collectLatest
@@ -227,6 +228,14 @@ class PreviewerFragment :
             R.id.flag_pink -> viewModel.setFlag(Flag.PINK)
             R.id.flag_turquoise -> viewModel.setFlag(Flag.TURQUOISE)
             R.id.flag_purple -> viewModel.setFlag(Flag.PURPLE)
+            R.id.action_immersion_kit -> {
+                context?.let { context ->
+                    lifecycleScope.launch {
+                        val card = viewModel.currentCard.await() // ✅ Await to get the actual Card
+                        ImmersiveKit.showImmersiveKit(context, card)
+                    }
+                }
+            }
         }
         return true
     }

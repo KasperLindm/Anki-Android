@@ -117,6 +117,7 @@ import com.ichi2.anki.utils.ext.setUserFlagForCards
 import com.ichi2.anki.utils.ext.showDialogFragment
 import com.ichi2.anki.utils.navBarNeedsScrim
 import com.ichi2.anki.utils.remainingTime
+import com.ichi2.immersivePlugin.ImmersiveKit
 import com.ichi2.themes.Themes
 import com.ichi2.themes.Themes.currentTheme
 import com.ichi2.utils.Permissions.canRecordAudio
@@ -516,6 +517,11 @@ open class Reviewer :
                     com.ichi2.anki.pages.DeckOptions
                         .getIntent(this, getColUnsafe.decks.current().id)
                 deckOptionsLauncher.launch(i)
+            }
+            R.id.action_immersion_kit -> {
+                Timber.i("Reviewer:: Immersive Kit button pressed")
+                ImmersiveKit.showImmersiveKit(this, currentCard)
+                return true
             }
             R.id.action_select_tts -> {
                 Timber.i("Reviewer:: Select TTS button pressed")

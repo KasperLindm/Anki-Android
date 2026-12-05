@@ -243,7 +243,7 @@ object ImKitNoteUpdater {
                 var audioResult = true
                 var pictureResult = true
                 if (settings.audioField != "Ignore" && audioUrl.isNotBlank()) {
-                    pictureResult = handleMediaDownloadAndUpdate(
+                    audioResult = handleMediaDownloadAndUpdate(
                         fieldNames,
                         fieldValues,
                         note,
@@ -256,7 +256,7 @@ object ImKitNoteUpdater {
                     ) { fileName -> "[sound:$fileName]" }
                 }
                 if (settings.pictureField != "Ignore" && picUrl.isNotBlank()) {
-                    audioResult = handleMediaDownloadAndUpdate(
+                    pictureResult = handleMediaDownloadAndUpdate(
                         fieldNames,
                         fieldValues,
                         note,
