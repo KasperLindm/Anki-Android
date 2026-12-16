@@ -25,8 +25,8 @@ import android.content.Context
 import android.widget.Toast
 import androidx.core.content.edit
 import com.ichi2.anki.common.utils.android.showThemedToast
-import com.ichi2.immersivePlugin.ImKitNoteUpdater.processAndDisplayExample
 import com.ichi2.anki.libanki.Card
+import com.ichi2.immersivePlugin.ImKitNoteUpdater.processAndDisplayExample
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,11 +60,14 @@ object ImKitApi {
                 val fieldValues = note?.fields?.toMutableList()
 
                 val keyword =
-                    fieldNames?.indexOf(settings.keywordField)
+                    fieldNames
+                        ?.indexOf(settings.keywordField)
                         ?.takeIf { it >= 0 }
                         ?.let { index ->
-                            fieldValues?.get(index)
-                                ?.split(",")?.getOrNull(0)
+                            fieldValues
+                                ?.get(index)
+                                ?.split(",")
+                                ?.getOrNull(0)
                                 ?.replace(Regex("[^\\p{L}\\p{N}\\p{InCJKUnifiedIdeographs}]"), "")
                                 ?.trim()
                         }
@@ -138,7 +141,7 @@ object ImKitApi {
     }
 
     fun getContext(id: String): Pair<String, String>? {
-        val urlString = apiUrlV2 + "/sentence_with_context?sentenceId=$id"
+        val urlString = apiUrlV2 + "/sentence_with_context?sentence_id=$id"
 
         val response = makeHttpRequest(urlString)
         val json = JSONObject(response!!)
